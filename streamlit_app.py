@@ -19,6 +19,7 @@ import altair as alt
 import pandas as pd
 import streamlit as st
 
+from src.config import DUCKDB_PATH
 from src.phase4_data import EXPORTS_DIR, assemble_dashboard_bundle, export_highres_pngs_and_csvs
 from src.phase4_map import build_folium_complex_map_html
 from src.phase4_pipeline import execute_refresh_pipeline
@@ -53,17 +54,20 @@ with st.sidebar:
     st.caption(f"최신 공표월: **{latest_ym}** (게시일 {hm['latest_post_date']})")
     st.caption(f"마지막 정상 갱신: `{rs.get('last_success_at', '—')}`")
 
-    if st.button(":material/refresh: 최근 3개월·정정 재확인 및 갱신", type="primary"):
-        with st.spinner("부산시 게시판 최근 3개월·정정 공지 확인 및 pytest 검증 중..."):
-            execute_refresh_pipeline(offline=False, force_recompute=False, run_tests=True)
-            st.cache_data.clear()
-            st.rerun()
+    if DUCKDB_PATH.exists():
+        if st.button(":material/refresh: 최근 3개월·정정 재확인 및 갱신", type="primary"):
+            with st.spinner("부산시 게시판 최근 3개월·정정 공지 확인 및 pytest 검증 중..."):
+                execute_refresh_pipeline(offline=False, force_recompute=False, run_tests=True)
+                st.cache_data.clear()
+                st.rerun()
 
-    if st.button(":material/offline_pin: 오프라인 로컬 재검증"):
-        with st.spinner("로컬 DuckDB 기준 보고서·내보내기 재생성 중..."):
-            execute_refresh_pipeline(offline=True, force_recompute=False, run_tests=False)
-            st.cache_data.clear()
-            st.rerun()
+        if st.button(":material/offline_pin: 오프라인 로컬 재검증"):
+            with st.spinner("로컬 DuckDB 기준 보고서·내보내기 재생성 중..."):
+                execute_refresh_pipeline(offline=True, force_recompute=False, run_tests=False)
+                st.cache_data.clear()
+                st.rerun()
+    else:
+        st.info("클라우드 읽기 전용 모드입니다. 사전 검증된 스냅샷 번들로 표시 중이며, 월간 원천 갱신은 로컬 환경에서 수행합니다.")
 
     st.divider()
     st.markdown("**블로그용 고해상도 PNG (300 DPI)**")

@@ -6,6 +6,8 @@
 """
 from __future__ import annotations
 
+import gzip
+import io
 import json
 from datetime import datetime, timezone
 from pathlib import Path
@@ -23,6 +25,7 @@ from src.phase2_collector import collect_applyhome_busan, collect_geo_reference_
 from src.phase2_matcher import build_spatial_catalog_and_geocode
 
 REFRESH_STATE_PATH = PROCESSED_DIR / "refresh_state.json"
+CLOUD_BUNDLE_PATH = PROCESSED_DIR / "dashboard_bundle.json.gz"
 EXPORTS_DIR = REPORTS_DIR / "exports"
 DASHBOARD_HTML_PATH = REPORTS_DIR / "busan_unsold_dashboard.html"
 
@@ -372,8 +375,40 @@ def store_phase4_tables(
         con.close()
 
 
+def save_cloud_dashboard_bundle(bundle: dict[str, Any], out_path: Path = CLOUD_BUNDLE_PATH) -> Path:
+    """대용량 DuckDB 없이도 Streamlit Cloud 등에서 동일 대시보드를 띄울 수 있도록 경량 압축 번들(.json.gz)을 저장한다."""
+    payload: dict[str, Any] = {"meta": {}, "frames": {}}
+    for k, v in bundle.items():
+        if isinstance(v, pd.DataFrame):
+            payload["frames"][k] = v.to_json(orient="table", date_format="iso", force_ascii=False)
+        else:
+            payload["meta"][k] = v
+    out_path.parent.mkdir(parents=True, exist_ok=True)
+    with gzip.open(out_path, "wt", encoding="utf-8") as gz:
+        json.dump(payload, gz, ensure_ascii=False)
+    return out_path
+
+
+def load_cloud_dashboard_bundle(in_path: Path = CLOUD_BUNDLE_PATH) -> dict[str, Any]:
+    """사전 저장된 경량 압축 번들(.json.gz)을 원본 DataFrame 스키마 그대로 복원한다."""
+    with gzip.open(in_path, "rt", encoding="utf-8") as gz:
+        payload = json.load(gz)
+    bundle: dict[str, Any] = dict(payload.get("meta", {}))
+    for k, tbl_json in payload.get("frames", {}).items():
+        bundle[k] = pd.read_json(io.StringIO(tbl_json), orient="table")
+    return bundle
+
+
 def assemble_dashboard_bundle(db_path: Path = DUCKDB_PATH) -> dict[str, Any]:
-    """DuckDB 1~4단계 테이블을 읽어 HTML 보고서와 Streamlit 대시보드가 공유하는 데이터 번들을 반환한다."""
+    """DuckDB 1~4단계 테이블을 읽어 HTML 보고서와 Streamlit 대시보드가 공유하는 데이터 번들을 반환한다.
+
+    로컬 DuckDB가 없는 클라우드 환경(Streamlit Community Cloud 등)에서는
+    사전 검증된 경량 압축 번들(dashboard_bundle.json.gz)로 자동 폴백한다.
+    """
+    if not db_path.exists():
+        if CLOUD_BUNDLE_PATH.exists():
+            return load_cloud_dashboard_bundle(CLOUD_BUNDLE_PATH)
+        raise FileNotFoundError(f"DuckDB({db_path})와 클라우드 번들({CLOUD_BUNDLE_PATH}) 모두 존재하지 않습니다.")
     con = duckdb.connect(str(db_path), read_only=True)
     try:
         tables = {r[0] for r in con.execute("SHOW TABLES").fetchall()}
@@ -643,6 +678,7 @@ def export_highres_pngs_and_csvs(bundle: dict[str, Any], export_dir: Path = EXPO
     plt.close(fig)
     png_files.append(p4.name)
 
+    save_cloud_dashboard_bundle(bundle)
     return {"csv_files": csv_files, "png_files": png_files}
 
 

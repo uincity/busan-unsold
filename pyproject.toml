@@ -1,3 +1,9 @@
+[project]
+name = "busan-unsold"
+version = "1.0.0"
+description = "부산 아파트 미분양 현황·원인·가격 파급효과 1~4단계 분석 및 대시보드 파이프라인"
+requires-python = ">=3.11"
+
 [tool.pytest.ini_options]
 pythonpath = ["."]
 testpaths = ["tests"]
