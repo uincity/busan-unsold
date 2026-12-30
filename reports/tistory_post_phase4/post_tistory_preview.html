@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>[부산 미분양과 아파트 가격 분석 4편 · 완결] DuckDB 32개 테이블 통합 대시보드·지번 공간 검증 및 월간 증분 자동화 파이프라인 — 열심남의 데이터분석과 가치투자</title>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 36px 16px;
+      background: #f4f6f8;
+      font-family: "Pretendard", "Malgun Gothic", -apple-system, sans-serif;
+      color: #1f2937;
+      line-height: 1.8;
+    }
+    .tt-container {
+      max-width: 880px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 48px 56px;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+    }
+    .tt-cate {
+      font-size: 13px;
+      font-weight: 700;
+      color: #2563eb;
+      margin-bottom: 8px;
+    }
+    h1.tt-title {
+      font-size: 26px;
+      line-height: 1.42;
+      margin: 0 0 14px 0;
+      color: #111827;
+    }
+    .tt-meta {
+      font-size: 13px;
+      color: #6b7280;
+      padding-bottom: 22px;
+      border-bottom: 1px solid #e5e7eb;
+      margin-bottom: 34px;
+    }
+    h2[data-ke-size="size26"] {
+      font-size: 21px;
+      color: #111827;
+      margin: 44px 0 16px 0;
+      padding-left: 12px;
+      border-left: 4px solid #1e3a5f;
+    }
+    h3[data-ke-size="size23"] {
+      font-size: 18px;
+      color: #1e293b;
+      margin: 30px 0 12px 0;
+    }
+    h4[data-ke-size="size20"] {
+      font-size: 16px;
+      color: #334155;
+      margin: 22px 0 8px 0;
+    }
+    p {
+      font-size: 15.5px;
+      margin: 0 0 16px 0;
+      word-break: keep-all;
+    }
+    ul, ol {
+      margin: 0 0 18px 0;
+      padding-left: 22px;
+      font-size: 15px;
+    }
+    li { margin-bottom: 8px; }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 18px 20px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-family: "Consolas", "D2Coding", monospace;
+      font-size: 13.2px;
+      line-height: 1.6;
+      margin: 18px 0 24px 0;
+    }
+    code {
+      font-family: "Consolas", "D2Coding", monospace;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+    pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0 26px 0;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 9px 11px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    figure {
+      margin: 26px 0;
+      text-align: center;
+    }
+    figure img {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+    }
+    figcaption {
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 8px;
+    }
+    .formula-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 14px 18px;
+      border-radius: 6px;
+      margin: 16px 0 22px 0;
+      overflow-x: auto;
+    }
+    .tt-tags {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 13.5px;
+      color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+  <article class="tt-container">
+    <div class="tt-cate">데이터분석</div>
+    <h1 class="tt-title">[부산 미분양과 아파트 가격 분석 4편 · 완결] DuckDB 32개 테이블 통합 대시보드·지번 공간 검증 및 월간 증분 자동화 파이프라인</h1>
+    <div class="tt-meta">열심남 · 데이터분석 · 2026. 12. · 4편 완결 (DuckDB 32테이블 · 공간검증 · 42 pytest)</div>
+    <h2 data-ke-size="size26">들어가며</h2>
+    <p>1~3편을 통해 부산시 비정형 미분양 엑셀 60개월 수집·정규화(Phase 1), 청약홈·국토부 실거래가·GIS 결합 기반 원인 가설 검정(Phase 2), 한국부동산원 R-ONE·반복관측 셀 지수·사건연구(DiD)·이원 고정효과 모형 기반 파급효과 분석(Phase 3)까지 분석 파이프라인을 완성했습니다.</p>
+    <p>하지만 실전 데이터 분석 시스템에서 <strong>일회성 노트북 분석과 운영 가능한 분석 파이프라인을 가르는 결정적 차이</strong>는 매월 신규 공표 자료와 정정 공지가 올라올 때도 동일한 데이터 계약(Data Contract)과 재현성을 유지할 수 있는가에 있습니다.</p>
+    <p>이번 완결편(Phase 4)에서는 누적 <strong>DuckDB 32개 테이블</strong>을 단일 진실 공급원(Single Source of Truth)으로 통합해, ① <strong>원본 해시 기반 월간 증분 갱신(Delta Refresh) 및 장애 폴백(Fail-Safe)</strong>, ② <strong>전 단지 법정동·지번(본번-부번·산) 공간 정합성 검증 엔진</strong>, ③ <strong>외부 CDN 의존성 0건의 자체 완결형 오프라인 HTML 대시보드와 로컬 Streamlit 1.59 앱 듀얼 뷰</strong>, 그리고 ④ <strong>42개 자동화 데이터 계약 테스트(<code>pytest</code> + Streamlit <code>AppTest</code>)</strong>까지 구현한 기술 아키텍처를 정리합니다.</p>
+    <h2 data-ke-size="size26">전체 아키텍처 및 DuckDB 32개 테이블 계층</h2>
+    <figure><img src="images/tistory_01_phase4_architecture.png" alt="Phase 4 통합 아키텍처: DuckDB 32개 테이블, 공간 검증 엔진, 증분 갱신 및 듀얼 뷰 구조" /><figcaption>Phase 4 통합 아키텍처: DuckDB 32개 테이블, 공간 검증 엔진, 증분 갱신 및 듀얼 뷰 구조</figcaption></figure>
+    <h3 data-ke-size="size23">1. 공통 데이터 조립 계층 (<code>src/phase4_data.py</code>)</h3>
+    <p>오프라인 HTML 보고서([busan_unsold_dashboard.html](file:///d:/90.invest/80.데이터수집/미분양물량수집/busan_unsold/reports/busan_unsold_dashboard.html))와 로컬 대화형 앱([streamlit_app.py](file:///d:/90.invest/80.데이터수집/미분양물량수집/busan_unsold/streamlit_app.py))이 각자 집계 로직을 중복 작성하면 화면 간 수치 불일치가 발생하기 쉽습니다. 이를 원천 차단하기 위해 <code>src/phase4_data.py</code>의 <code>assemble_dashboard_bundle()</code>에서 모든 KPI·기여도 분해·공개 범위 변동·단지 카탈로그·내보내기 표를 단 한 번 산출하고 두 프런트엔드가 동일한 번들을 소비하도록 설계했습니다.</p>
+    <h3 data-ke-size="size23">2. Phase 4 신규 DuckDB 테이블 명세 (3개 추가 $\rightarrow$ 누적 32개)</h3>
+    <table><thead><tr><th>테이블명</th><th>레코드 수</th><th>기본 키 / 행 단위</th><th>주요 수록 내용 및 역할</th></tr></thead><tbody><tr><td><code>phase4_complex_catalog</code></td><td><code>127</code></td><td><code>project_uid</code></td><td>부산시 공개 미분양 사업장 전수 카탈로그(정규화 법정동, 좌표 정밀도, <code>map_eligible</code> 게이팅, 잔여 추이 스파크라인, 분양가 프리미엄 비교군, 원문 출처 URL)</td></tr><tr><td><code>phase4_scope_changes</code></td><td><code>75</code></td><td><code>(ym, sgg)</code></td><td>2023-11 이후 상세 시트 형태 전환, 비공개 사업장 수 증감, 직전월 <code>curr_unsold &gt; 0</code> 사업장 표 이탈, 공개율 급변 달에 <code>★</code> 표시</td></tr><tr><td><code>phase4_refresh_status</code></td><td><code>1</code></td><td>단일 상태 행</td><td>최신 갱신 상태(<code>ok</code> / <code>refresh_failed_using_last_good</code>), 마지막 정상 갱신 시각, 실패 시각·사유, 변경 감지 월 목록, <code>pytest_passed</code> 여부</td></tr></tbody></table>
+    <h3 data-ke-size="size23">3. 부산 전체 증감의 최대 기여 구·군 분해 항등식</h3>
+    <p>부산 전체 미분양의 전월(<code>MoM</code>) 및 전년 동월(<code>YoY</code>) 증감은 특정 1개 구의 대규모 변동이 나머지 15개 구·군의 흐름을 가리는 착시가 자주 발생합니다. <code>compute_top_contributor_decomposition()</code>에서는 모든 기준월 $t$와 비교 기준월 $t_{\text{ref}}$에 대해 다음 항등식을 강제 검증합니다.</p>
+    <div class="formula-box">$$\Delta Y_{\text{Busan}}(t) = \Delta Y_{g^*}(t) + \sum_{g \neq g^*} \Delta Y_g(t), \quad g^* = \arg\max_{g \in \mathcal{G}_{16}} \left|\Delta Y_g(t)\right|$$</div>
+    <p><code>2026-10</code> 말 기준 전년 동월 대비 부산 전체 증감 <strong><code>-1,415호</code></strong>는 최대 기여 지역인 <strong>부산진구 <code>-2,011호</code></strong>와 <strong>외 15개 구·군 합계 <code>+596호</code></strong>의 합(<code>-2,011 + 596 = -1,415</code>)으로 정확히 분해되며, 이는 단위 테스트(<code>test_top_contributor_decomposition_identity</code>)로 영구 검증됩니다.</p>
+    <h2 data-ke-size="size26">전 단지 법정동·지번 공간 검증 및 오매칭 0건 아키텍처</h2>
+    <p>대시보드 3번 탭(공개 단지·위치 지도)을 실데이터로 검수하는 과정에서, <strong><code>동구 e편한세상 범일 국제금융시티(동구 범일동 830-90번지)</code></strong>가 약 900m 떨어진 <strong><code>남구 문현동 41-0 한양아파트</code></strong> 위치에 찍히는 심각한 공간 오염 사례를 발견했습니다. 이를 계기로 공개 단지 <code>127곳</code>, 청약홈 공고 <code>135건</code>, 국토부 실거래 고유 단지 <code>4,413곳</code> 전체를 전수 감사한 결과 <strong>5가지 구조적 원인</strong>을 규명하고 지오코딩 엔진(<code>src/phase2_collector.py</code>, <code>src/phase2_matcher.py</code>)을 전면 개편했습니다.</p>
+    <h3 data-ke-size="size23">1. 전수 감사로 적발한 5대 공간 오류 원인과 해결 기법</h3>
+    <table><thead><tr><th>오류 유형</th><th>대표 사례 및 원인</th><th>적용한 기술적 해결책</th></tr></thead><tbody><tr><td><strong>① 부산 전역 단지명 매칭 오염</strong></td><td>미준공 <code>동구 범일동 830-90</code>의 구 실거래 <code>&#x27;한양아파트&#x27;</code>가 단지명(<code>한양</code>)만으로 <code>남구 문현동 41-0 한양</code> 마커를 끌어와 <code>e편한세상 범일 국제금융시티</code>에 전염</td><td><code>marker_by_name</code> 인덱스를 부산 전역에서 <strong><code>(sgg, emd, norm_nm)</code> 단위</strong>로 엄격 격리; 지번이 존재하는 실거래 단지의 타 지번 이름 매칭 전면 차단 (<code>176건 → 0건</code>)</td></tr><tr><td><strong>② 기장군(<code>26710</code>) 법정리 코드 누락</strong></td><td>국토부 마커는 하위 리 코드(<code>25624 방곡리</code>)를 쓰는데 법정동 코드표는 읍·면(<code>25600 정관읍</code>)만 있어 기장군 <strong>191개 마커 전체</strong>의 <code>sgg</code>/<code>emd</code>가 공란 처리</td><td><code>_resolve_sgg_emd()</code>에 <code>emd_cd[:3] + &quot;00&quot;</code> 상위 읍·면 폴백을 추가해 기장군 191개 마커 전수 복원 (<code>정관가화만사성 1·2차</code> 정확 필지 매칭)</td></tr><tr><td><strong>③ 행정동·복합동·산(山) 지번 미정규화</strong></td><td>청약홈 <code>&#x27;동구 범일2동 830-90&#x27;</code>, 원표 <code>&#x27;민락동 망미동 777-3&#x27;</code> 및 <code>&#x27;산89-1&#x27;</code>이 법정동·일반 지번과 어긋나 매칭 실패</td><td><code>molit_busan_emd_codes.json</code> 대조 기반 <code>normalize_to_legal_emd()</code>(강서구 <code>대저1·2동</code>·<code>*동1가</code> 보존, <code>범일2동→범일동</code> 치환) 및 <code>is_san</code> 플래그 분리</td></tr><tr><td><strong>④ 동일 본번 타 부번 덮어쓰기</strong></td><td><code>rt_by_sgg_emd_lot</code>이 <code>(sgg, emd, bonbun)</code>만 키로 써서 <code>구서동 203-14(구서 다움포레)</code>가 옆 건물 <code>203-24(태성캐슬)</code> 핀에 겹침</td><td><code>rt_by_exact_lot</code>을 <code>(sgg, emd, is_san, bon, bub)</code> 완전 일치 + 검증 필지 등급(<code>VERIFIED_PARCEL_TIERS</code>)으로만 제한, 타 부번은 지도 제외 등급(<code>nearby_lot_rt_complex</code>)으로 강등</td></tr><tr><td><strong>⑤ 외부 지오코더 유사 번지 착시</strong></td><td>미등재 부번 <code>&#x27;금정구 부곡동 267-6&#x27;</code> 조회 시 외부 API가 유사 번지 <code>&#x27;부곡동 26-7&#x27;</code>을 <code>score=97.32</code>로 반환</td><td><code>score &gt;= 99.0</code>, <code>PointAddress/Parcel</code> 등급, <code>산</code> 여부 일치, <strong>독립 번지 토큰 정규식</strong> 100% 일치 시에만 <code>parcel_jibun_exact</code> 승인</td></tr></tbody></table>
+    <h3 data-ke-size="size23">2. 핵심 구현 코드: 지번 토큰 정규식 검증 및 최종 공간 범위 게이트</h3>
+    <p>특히 Windows 듀얼스택 네트워크 환경에서 <code>requests.get()</code>을 매 요청마다 새로 호출하면 <code>geocode.arcgis.com</code>의 IPv6(<code>AAAA</code>) 타임아웃으로 건당 40초 이상 지연되는 문제가 확인되어, IPv4(<code>socket.AF_INET</code>) + Keep-Alive 세션 재사용과 로컬 영구 캐시(<code>data/raw/geo/parcel_jibun_cache.json</code>)를 결합해 응답 속도를 대폭 단축했습니다.</p>
+    <pre><code># src/phase2_matcher.py — 유사 번지 착시(&#x27;267-6&#x27; -&gt; &#x27;26-7&#x27;) 차단 및 최종 (구·군, 법정동) 공간 검증 게이트
+if q_kind == &quot;jibun&quot;:
+    if emd not in m_addr and (not ri or ri not in m_addr):
+        continue
+    has_san = bool(re.search(rf&quot;(?:동|리|가|읍|면|\s)산\s*{re.escape(bon)}(?=-|\b|\s|$)&quot;, m_addr))
+    if has_san != (is_san == &quot;1&quot;):
+        continue
+    # 부번이 있는 경우 &#x27;{bon}-{bub}&#x27;, 없는 경우 단독 &#x27;{bon}&#x27; 토큰이 독립 일치할 때만 채택
+    if bub and bub != &quot;0&quot;:
+        lot_pat = rf&quot;(?&lt;![0-9-]){re.escape(bon)}-{re.escape(bub)}(?![0-9-])&quot;
+    else:
+        lot_pat = rf&quot;(?&lt;![0-9-]){re.escape(bon)}(?![0-9-])&quot;
+    if not re.search(lot_pat, m_addr):
+        continue</code></pre>
+    <p>이렇게 확보한 모든 고정밀 후보 좌표는 최종적으로 <code>verify_coord_in_sgg_emd()</code> 게이트를 통과해야 합니다. 공식 국토부 단지 마커 <code>4,229개</code> 분포와 대조해 ① 타 구·군/타 법정동 기존 마커 위(5m 이내)에 중복 착지한 경우를 즉시 기각하고, ② 타 구·군 밀집지 내부(450m 이내)에 떨어지면서 선언된 구·군 마커와 멀리 떨어진 경우를 차단합니다. 실제로 부산시 원표 엑셀 자체의 오기(<code>연제구 지사동 1185-1</code>, 실제 지사동은 강서구)까지 이 게이트가 자동으로 감지해 지도 핀에서 제외하고 표에만 안전하게 보존했습니다.</p>
+    <figure><img src="images/tistory_02_spatial_and_gate_diagnostics.png" alt="공개 사업장 127곳 좌표 정밀도 게이팅 결과 및 구·군별 공개 범위 변동 자동 감지 현황" /><figcaption>공개 사업장 127곳 좌표 정밀도 게이팅 결과 및 구·군별 공개 범위 변동 자동 감지 현황</figcaption></figure>
+    <p>교정 결과 <strong><code>동구 e편한세상 범일 국제금융시티</code></strong>는 대시보드·청약홈 모두 실제 필지 좌표인 <strong><code>(35.140062, 129.064237)</code></strong>(<code>parcel_jibun_exact</code>)로 정확히 일치되었으며, 지도 표출 가능 단지는 기존 67곳에서 <strong><code>105곳 / 127곳(82.7%)</code></strong>으로 확대되면서도 타 구·군/타 법정동 오매칭은 <strong><code>0건</code></strong>을 달성했습니다.</p>
+    <h2 data-ke-size="size26">월간 증분 갱신(Delta Refresh) · 장애 폴백 · 지도 UX 구현</h2>
+    <h3 data-ke-size="size23">1. 해시 기반 변경 월 감지 및 무중단 폴백 (<code>src/phase4_pipeline.py</code>)</h3>
+    <p>매월 실행되는 <code>python -m src.phase4_pipeline</code>은 다음 상태 전이를 따릅니다.</p>
+    <ol><li><strong>원본 해시 스냅샷</strong>: 실행 전 DuckDB <code>raw_files</code> 테이블에서 <code>(ym -&gt; {filename: sha256})</code> 스냅샷을 떠 둡니다.</li><li><strong>최근 3개월 + 정정 공지 재확인</strong>: 부산시 분양정보 게시판 최근 8페이지를 스캔해 신규 공표월과 직전 3개월 첨부파일의 SHA-256 해시를 4-워커 병렬로 재검증합니다.</li><li><strong>변경 월 분기</strong>: <code>detect_changed_months(before, after)</code>가 비어 있으면 1~3단계 무거운 재계산을 생략하고 기존 검증 DB를 재사용하며, 변경 월이 감지되면 최초 변경 월 이후 파생 지표를 순차 재계산합니다.</li><li><strong>장애 폴백(Fail-Safe)</strong>: 수집 타임아웃이나 <code>pytest</code> 실패가 발생하면 기존 정상 <code>busan_unsold.duckdb</code>를 절대 덮어쓰지 않고, <code>data/processed/refresh_state.json</code>에 <code>status = &quot;refresh_failed_using_last_good&quot;</code>, <code>last_failure_at</code>, <code>last_failure_reason</code>을 기록한 뒤 대시보드 상단에 실패 경보 배너와 마지막 정상 갱신 시각을 함께 렌더링합니다.</li></ol>
+    <h3 data-ke-size="size23">2. 잔여량 비례 마커 · 표-지도 양방향 포커스 (<code>src/phase4_map.py</code>)</h3>
+    <p>지도 시각화에서는 미확인(<code>None</code>)과 실제 <code>0호</code>를 시각적으로 혼동하지 않도록 <code>compute_map_marker_style(curr_unsold)</code>를 명시적으로 분리했습니다.</p>
+    <ul><li><strong><code>curr_unsold is None</code> (최신 기준월 공개 목록 미등재)</strong>: 회색(<code>#94A3B8</code>) 및 전체 마커 중 엄격히 가장 작은 반지름(<code>radius = 4.2</code>)으로 표시.</li><li><strong><code>curr_unsold &gt;= 0</code></strong>: 잔여 물량의 제곱근에 비례해 반지름을 확장하고, 클릭 시 단지 표기명 팝업을 즉시 띄웁니다.</li><li><strong>표 체크 ↔ 지도 이동 연동</strong>: Streamlit(<code>st.dataframe(on_select=&quot;rerun&quot;)</code> + Folium <code>zoom=16</code> 자동 이동 및 <code>.openPopup()</code>)과 오프라인 HTML(<code>toggleTableCheck()</code> + <code>onMapMarkerClick()</code>) 양쪽 모두에서 우측 상세 표의 단지를 체크하면 해당 아파트 좌표로 지도가 즉시 포커스됩니다.</li></ul>
+    <h2 data-ke-size="size26">자동화 데이터 계약 검증 (<code>pytest</code> 42건) 및 재실행 명령</h2>
+    <p>Phase 1(<code>15개</code>) + Phase 2(<code>10개</code>) + Phase 3(<code>8개</code>)에 더해, Phase 4에서 <strong>9개 테스트(<code>tests/test_phase4.py</code>)</strong>를 추가해 <strong>총 42개 자동화 데이터 계약 테스트</strong>를 구축했습니다. 특히 Streamlit 1.59의 공식 헤드리스 테스트 프레임워크인 <code>streamlit.testing.v1.AppTest</code>로 대시보드 4개 화면 전환을 자동 검증하고, <code>test_spatial_legal_dong_and_jibun_coordinate_integrity</code>에서 전 마커(<code>4,229개</code>)·지도 표출 단지(<code>105곳</code>)·청약홈(<code>108건</code>)·실거래(<code>3,940곳</code>)의 공간 정합성을 매 실행마다 전수 검증합니다.</p>
+    <pre><code># 1. 월간 원클릭 점검·증분 갱신·테스트·HTML/PNG/CSV 생성
+python -m src.phase4_pipeline
+
+# 2. 오프라인 로컬 검증 모드 (네트워크 호출 없이 HTML·PNG·CSV 재생성)
+python -m src.phase4_pipeline --offline
+
+# 3. 로컬 Streamlit 대시보드 실행
+streamlit run streamlit_app.py
+
+# 4. 전체 42개 데이터 계약 테스트 및 초기 스냅샷 검산
+pytest -v
+python make_snapshot.py</code></pre>
+    <pre><code>$ pytest -v
+============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-9.1.1
+collected 42 items
+
+tests/test_phase1.py (15 passed)                                         [ 35%]
+tests/test_phase2.py (10 passed)                                         [ 59%]
+tests/test_phase3.py (8 passed)                                          [ 78%]
+tests/test_phase4.py::test_phase4_tables_html_and_highres_exports_exist PASSED [ 80%]
+tests/test_phase4.py::test_top_contributor_decomposition_identity PASSED   [ 83%]
+tests/test_phase4.py::test_disclosure_scope_changes_flagged PASSED       [ 85%]
+tests/test_phase4.py::test_complex_map_gating_excludes_ambiguous_locations PASSED [ 88%]
+tests/test_phase4.py::test_standalone_html_offline_and_required_sections PASSED [ 90%]
+tests/test_phase4.py::test_delta_hash_detection_and_failure_fallback PASSED [ 92%]
+tests/test_phase4.py::test_map_marker_sizing_popup_and_table_check_focus PASSED [ 95%]
+tests/test_phase4.py::test_streamlit_app_renders_all_views_headless PASSED [ 97%]
+tests/test_phase4.py::test_spatial_legal_dong_and_jibun_coordinate_integrity PASSED [100%]
+
+======================== 42 passed in 61.17s (0:01:01) ========================
+검산 통과 | 구군 16개 · 시계열 36개월 | 전체 6625 준공 후 2552 전월 -303 전년 -1415</code></pre>
+    <h2 data-ke-size="size26">4부작 프로젝트를 마치며 (한계와 운영 유의사항)</h2>
+    <p>이번 4부작 프로젝트는 &quot;수집 → 정규화 → 공간·가격 결합 → 계량 검증 → 운영 대시보드·자동 테스트&quot;까지 공공 부동산 데이터의 전 생애주기를 단일 로컬 파이프라인으로 완결하는 데 초점을 맞췄습니다.</p>
+    <p>그럼에도 운영 시 반드시 인지해야 할 세 가지 경계가 남아 있습니다. 첫째, <code>2026-10</code> 말 기준 부산시 미분양의 <code>79.9%</code>(<code>5,293호</code>)는 비공개 사업장 물량이므로, 공개 사업장 카탈로그(<code>127곳</code>)는 항상 상단 공개율 배지와 함께 해석해야 합니다. 둘째, 택지지구 블록 번호만 존재하거나 원표 주소 오기가 있는 <code>22곳</code>은 정확 위치가 확인되기 전까지 지도에서 제외하고 표에만 유지하는 보수적 게이팅을 유지해야 합니다. 셋째, 현재 파이프라인은 로컬 수동 검증 단계로 두었으며, 향후 실제 월간 스케줄러(Windows 작업 스케줄러 또는 GitHub Actions)에 올릴 때에는 게시판 HTML 구조 변경 감지 알림과 API 키 만료 알림을 함께 연동하는 것을 권장합니다.</p>
+    <p>4편의 기술 시리즈를 읽어 주셔서 감사합니다.</p>
+    <h2 data-ke-size="size26">함께 보면 좋을 글</h2>
+    <ul><li>[부산 미분양과 아파트 가격 분석 1편] 부산시 비정형 행정 엑셀 60개월 수집·정규화 파이프라인 구축과 데이터 정합성 검증<br /><a href="https://uincity.tistory.com">https://uincity.tistory.com</a></li><li>[부산 미분양과 아파트 가격 분석 2편] 청약홈·실거래가·GIS 공간 매칭을 통한 분양가 프리미엄 산출과 미분양 원인 가설 검정<br /><a href="https://uincity.tistory.com">https://uincity.tistory.com</a></li><li>[부산 미분양과 아파트 가격 분석 3편] R-ONE·반복관측 셀 지수·사건연구(DiD)·이원 고정효과 모형으로 검증한 미분양 파급효과<br /><a href="https://uincity.tistory.com">https://uincity.tistory.com</a></li><li>[일반 독자용 요약 포스팅] 부산 아파트 미분양 현황 4차 분석 완결편 (열심남의 부산데이터분석 - 네이버 블로그)<br /><a href="https://blog.naver.com/uuincity">https://blog.naver.com/uuincity</a></li></ul>
+    <div class="tt-tags">태그: 데이터분석, 파이썬데이터분석, DuckDB, Streamlit, 지오코딩, 공간데이터검증, 데이터파이프라인, pytest, 부산미분양, 대시보드</div>
+  </article>
+</body>
+</html>

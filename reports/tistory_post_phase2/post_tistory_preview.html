@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>[부산 미분양과 아파트 가격 분석 2편] 청약홈·실거래가·GIS 공간 매칭을 통한 분양가 프리미엄 산출과 미분양 원인 가설 검정 — 열심남의 데이터분석과 가치투자</title>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 36px 16px;
+      background: #f4f6f8;
+      font-family: "Pretendard", "Malgun Gothic", -apple-system, sans-serif;
+      color: #1f2937;
+      line-height: 1.8;
+    }
+    .tt-container {
+      max-width: 880px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 48px 56px;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+    }
+    .tt-cate {
+      font-size: 13px;
+      font-weight: 700;
+      color: #2563eb;
+      margin-bottom: 8px;
+    }
+    h1.tt-title {
+      font-size: 26px;
+      line-height: 1.42;
+      margin: 0 0 14px 0;
+      color: #111827;
+    }
+    .tt-meta {
+      font-size: 13px;
+      color: #6b7280;
+      padding-bottom: 22px;
+      border-bottom: 1px solid #e5e7eb;
+      margin-bottom: 34px;
+    }
+    h2[data-ke-size="size26"] {
+      font-size: 21px;
+      color: #111827;
+      margin: 44px 0 16px 0;
+      padding-left: 12px;
+      border-left: 4px solid #1e3a5f;
+    }
+    h3[data-ke-size="size23"] {
+      font-size: 18px;
+      color: #1e293b;
+      margin: 30px 0 12px 0;
+    }
+    h4[data-ke-size="size20"] {
+      font-size: 16px;
+      color: #334155;
+      margin: 22px 0 8px 0;
+    }
+    p {
+      font-size: 15.5px;
+      margin: 0 0 16px 0;
+      word-break: keep-all;
+    }
+    ul, ol {
+      margin: 0 0 18px 0;
+      padding-left: 22px;
+      font-size: 15px;
+    }
+    li { margin-bottom: 8px; }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 18px 20px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-family: "Consolas", "D2Coding", monospace;
+      font-size: 13.2px;
+      line-height: 1.6;
+      margin: 18px 0 24px 0;
+    }
+    code {
+      font-family: "Consolas", "D2Coding", monospace;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+    pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0 26px 0;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 9px 11px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    figure {
+      margin: 26px 0;
+      text-align: center;
+    }
+    figure img {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+    }
+    figcaption {
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 8px;
+    }
+    .formula-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 14px 18px;
+      border-radius: 6px;
+      margin: 16px 0 22px 0;
+      overflow-x: auto;
+    }
+    .tt-tags {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 13.5px;
+      color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+  <article class="tt-container">
+    <div class="tt-cate">데이터분석</div>
+    <h1 class="tt-title">[부산 미분양과 아파트 가격 분석 2편] 청약홈·실거래가·GIS 공간 매칭을 통한 분양가 프리미엄 산출과 미분양 원인 가설 검정 (Feat. Python, DuckDB, Haversine, pytest)</h1>
+    <div class="tt-meta">열심남 · Python 3.13 · DuckDB · Spatial Matching &amp; Entity Resolution · 기준월 2026-10</div>
+
+    <h2 data-ke-size="size26">들어가며</h2>
+    <h4 data-ke-size="size20">왜 공개된 미분양 명단만으로는 발생 원인을 추정할 수 없을까?</h4>
+    <p>지난 <code>[부산 미분양과 아파트 가격 분석 1편]</code>에서는 부산광역시 주택정책과의 비정형 행정 엑셀 60개월 치(<code>2021-11</code>~<code>2026-10</code>)를 <code>lxml</code> 기반 고속 파서로 정규화하여 DuckDB 단일 진실 공급원(SSOT)을 구축했습니다. 이때 3중 대사(Reconciliation)를 통해 확인한 가장 중요한 통계적 제약은 <strong>사업주체 요청에 의한 비임의 결측(MNAR, Missing Not At Random)</strong>이었습니다. <code>2026-10</code> 기준 부산 공식 미분양 <code>6,625호</code> 가운데 사업장명과 잔여 세대수가 공개된 물량은 <code>1,332호(20.1%)</code>뿐이며, 강서구(<code>0.54%</code>)·해운대구(<code>7.63%</code>)·수영구(<code>10.52%</code>)·남구(<code>11.94%</code>) 등 핵심 생활권일수록 공개율이 낮았습니다.</p>
+    <p>만약 공개된 미분양 사업장만 표본으로 삼아 회귀식이나 분류 모델을 적합하면 심각한 <strong>표본 선택 편향(Sample Selection Bias)</strong>이 발생하고, 반대로 공개 명단에 보이지 않는 분양 단지의 잔여 물량을 일괄 <code>0호(완판)</code>로 대체(Zero-Imputation)하면 공개율이 낮은 지역일수록 완판 확률이 높게 왜곡됩니다.</p>
+
+    <h4 data-ke-size="size20">Phase 2의 분석 설계 원칙과 결합 아키텍처</h4>
+    <p>이 문제를 통제하기 위해 2편(Phase 2)에서는 비교 모집단(Population)을 부산시 공개 명단이 아닌 <strong>한국부동산원 청약홈의 최초 아파트 분양공고 전수</strong>로 재정의하고, 다중 이종 공공 데이터를 결합해 공급·가격·상품입지·급감월 4대 가설을 검정하는 엔지니어링 파이프라인을 구축했습니다.</p>
+    <ul>
+      <li><strong>모집단 정의와 비최초 공급 분리</strong>: 청약홈 공고 <code>135건(706개 주택형)</code> 중 무순위·임의공급·보류지·임대 후 분양전환 잔여 공고(<code>6건</code>) 및 기준월(<code>2026-10</code>) 이후 신규 공고(<code>8건</code>)를 분리하여, 기준월까지의 <strong>순수 최초 분양 <code>121건(657개 주택형)</code></strong>만 분석 분모로 고정했습니다.</li>
+      <li><strong>시계열 정합성(Point-in-Time)과 해제·잠정 통제</strong>: 국토부 아파트 매매 실거래 <code>183,442행</code>(<code>2021-01</code>~<code>2026-12</code>)에서 계약 해제(<code>11,235행</code>)를 100% 배제하고, 30일 신고 기한이 닫히지 않은 최근 구간(<code>4,015행</code>)에 잠정(<code>is_provisional=True</code>) 플래그를 부여해 현재 시세 비교 오염을 차단했습니다.</li>
+      <li><strong>공간 정밀도 등급(Coordinate Precision Tier) 게이팅</strong>: 국토부 GIS 단지 마커(<code>4,229개</code>)에 192개 법정동 표준 코드 사전을 결합하고 OSM 폴리곤·도로망 및 도시철도·광역전철 <code>155개 역</code> 좌표를 통합하여 유효 실거래의 <strong><code>95.8%(165,034건)</code></strong>에 필지·건물 단위의 정밀 좌표를 부여했습니다.</li>
+    </ul>
+
+    <figure>
+      <img src="images/tistory_01_pipeline_schema.png" alt="Phase 2 파이프라인 아키텍처" />
+      <figcaption>청약홈·실거래·공간좌표·미분양 결합 및 가설 검정 파이프라인 아키텍처 (Phase 2)</figcaption>
+    </figure>
+
+    <h2 data-ke-size="size26">다중 원천 데이터 수집 및 스키마·피처(Feature) 설계</h2>
+    <h3 data-ke-size="size23">1. 5종 외부 원천 데이터 결합과 전처리 규칙</h3>
+    <table>
+      <thead>
+        <tr>
+          <th>데이터 원천</th>
+          <th>수집 규모 및 기간</th>
+          <th>기본 행 단위 (Grain)</th>
+          <th>핵심 파생 피처 및 전처리 규칙</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>청약홈 분양정보·경쟁률</strong></td>
+          <td>공고 135건 / 주택형 706행 (2022-03~2026-12)</td>
+          <td><code>pblanc_no</code>, <code>(pblanc_no, housing_type)</code></td>
+          <td><code>is_initial_supply</code>(비최초 6건 분리), <code>sale_timing_type</code>(입주예정-공고 12개월 이하 후분양), <code>price_per_excl_sqm_manwon</code>(최고가 기준), <code>subscription_shortfall_cnt</code>(일반공급 청약 미달)</td>
+        </tr>
+        <tr>
+          <td><strong>국토부 아파트 실거래</strong></td>
+          <td>원표 183,442행 (2021-01~2026-12, CSV 6종)</td>
+          <td>개별 매매 계약 1건</td>
+          <td><code>is_cancelled</code>(해제 11,235건 배제 → 유효 172,207건), <code>is_provisional</code>(신고 미완료 4,015건 분리), <code>price_per_sqm_manwon</code></td>
+        </tr>
+        <tr>
+          <td><strong>국토부 GIS·OSM·철도역</strong></td>
+          <td>GIS 마커 4,229단지 / 법정동 192개 / 철도역 155역</td>
+          <td><code>(sgg, emd, bonbun, bubun, complex_name)</code></td>
+          <td><code>coord_precision</code>(8단계 정밀도 등급), <code>nearest_station_dist_m</code>(최근접 역 Haversine 직선거리)</td>
+        </tr>
+        <tr>
+          <td><strong>KOSIS 재고·국토부 준공</strong></td>
+          <td>구·군 주택 재고 17행(DT_1JU1501), 월별 준공(hRsId=468)</td>
+          <td><code>sgg</code> (16개 구·군 + 시 합계)</td>
+          <td><code>housing_total_2025</code>(재고 1천 호당 분모), <code>net_apt_change_2025</code>, 부산 12개월 실제 준공 14,116호</td>
+        </tr>
+        <tr>
+          <td><strong>부산시 미분양 (Phase 1)</strong></td>
+          <td>총괄 1,020행 / 사업장 2,917행 / 마스터 127행</td>
+          <td><code>(ym, sgg)</code>, <code>(ym, project_uid)</code></td>
+          <td>월말 확정 저량(Stock), 준공 전→준공 후 전환 직전 잔여량, 공개율(<code>disclosure_rate_pct</code>)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h3 data-ke-size="size23">2. 핵심 개체 해결(Entity Resolution)과 단계적 비교군 탐색 알고리즘</h3>
+    <p>청약홈 모집공고와 부산시 공개 미분양 사업장을 연결할 때 동일 구·군 내에서도 택지 블록(<code>18BL</code> vs <code>28BL</code>)이나 차수(<code>1차</code> vs <code>2차</code>)가 다르면 즉시 배제하는 하드 제약을 선행 적용하고, 블록·지번·정규화 단지명 2-gram Jaccard 유사도·공급세대수 비율의 가중 점수 합산($S(i,j) \ge 0.62$)으로 매칭했습니다.</p>
+    <div class="formula-box">
+      $$S(i, j) = 0.70 \cdot \mathbb{I}_{\text{block}} + 0.12 \cdot \mathbb{I}_{\text{emd}} + w_{\text{lot}}(i, j) + w_{\text{name}}(i, j) + w_{\text{supply}}(i, j)$$
+      $$\text{Premium}_u(\%) = \left( \frac{P_{u,\max} / A_u}{\operatorname{median}_{k \in \mathcal{C}(u)} \left( P_k / A_k \right)} - 1 \right) \times 100$$
+    </div>
+
+<pre><code class="language-python">def select_comparators(
+    trades_df: pd.DataFrame, lat: float, lon: float,
+    ref_date: date, area_sqm: float, ref_year: int,
+    min_n: int = 5, exclude_provisional: bool = False,
+    dist_cache: np.ndarray | None = None,
+) -&gt; tuple[str, pd.DataFrame]:
+    """1km·6개월 -&gt; 2km·6개월 -&gt; 2km·12개월 -&gt; 표본부족_유보 순차 확장 비교군 선정."""
+    dist = dist_cache if dist_cache is not None else haversine_vec(
+        lat, lon, trades_df["lat"].to_numpy(dtype=float), trades_df["lon"].to_numpy(dtype=float)
+    )
+    by = trades_df["build_year"].fillna(0).to_numpy()
+    area = trades_df["exclusive_area_sqm"].to_numpy(dtype=float)
+    base_mask = (
+        (~trades_df["is_cancelled"].to_numpy(dtype=bool))
+        &amp; (np.abs(area - area_sqm) &lt;= area_sqm * 0.05)
+        &amp; (by &gt;= ref_year - 10) &amp; (by &lt;= ref_year)
+        &amp; ~((dist &lt;= 150.0) &amp; (by &gt;= ref_year - 1))
+        &amp; ~np.isnan(dist)
+    )
+    if exclude_provisional:
+        base_mask &amp;= ~trades_df["is_provisional"].to_numpy(dtype=bool)
+
+    ref_ts = pd.Timestamp(ref_date)
+    cdt = trades_df["contract_dt"]
+    for label, radius, months in (("1km_6m", 1000, 6), ("2km_6m", 2000, 6), ("2km_12m", 2000, 12)):
+        start_ts = pd.Timestamp(add_months(ref_date, -months))
+        mask = base_mask &amp; (dist &lt;= radius) &amp; (cdt &gt;= start_ts).to_numpy() &amp; (cdt &lt; ref_ts).to_numpy()
+        sub = trades_df.loc[mask]
+        if len(sub) &gt;= min_n:
+            return label, sub.assign(distance_m=dist[mask])
+    return "표본부족_유보", trades_df.iloc[0:0]</code></pre>
+
+    <figure>
+      <img src="images/tistory_02_match_and_price.png" alt="비교군 단계별 포착 분포 및 구·군별 공급 강도 대 미분양 산점도" />
+      <figcaption>주택형별(657개) 비교군 단계적 포착 분포(좌) 및 구·군별 36개월 공급 강도 대 2026-10 미분양·준공 후 비중(우)</figcaption>
+    </figure>
+
+    <h2 data-ke-size="size26">가설 검정 결과 및 미시 사례 요약</h2>
+    <table>
+      <thead>
+        <tr>
+          <th>비교 대상 / 가설</th>
+          <th>핵심 관측 지표 (기준일: 2026-10 말)</th>
+          <th>검정 판정 및 데이터 해석</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>강서구 집중 공급</strong></td>
+          <td>36개월 최초 분양 <strong>129.96호/천호</strong>(1위, 시 중앙값 22.56의 5.8배), 아파트 재고 순증 62.56호/천호, 미분양 1,109호(준공 후 0%, 공개율 0.54%)</td>
+          <td><strong>공급 집중 지지</strong> (단, 공개율 0.54%로 단지별 가격 평가는 유보)</td>
+        </tr>
+        <tr>
+          <td><strong>동구 준공 후 고착</strong></td>
+          <td>12개월 최초 분양 0호, 미분양 543호 중 <strong>준공 후 100%</strong>, 공고 당시 프리미엄 중앙값 <strong>+26.17%</strong></td>
+          <td>신규 유입이 아닌 기분양 고분양가 단지의 준공 후 장기 체류</td>
+        </tr>
+        <tr>
+          <td><strong>부산진구 후분양·가격</strong></td>
+          <td>미분양 692호(준공 후 62.1%), 후분양 비중 <strong>11.1%</strong>(시 중앙값 24.3% 하회), 공고 당시 프리미엄 중앙값 <strong>+37.29%</strong></td>
+          <td><strong>후분양 집중 가설은 근거 부족</strong>, 주변 시세 대비 고분양가(+37.29%) 관측 지지</td>
+        </tr>
+        <tr>
+          <td><strong>해운대·수영 대형 총액</strong></td>
+          <td>공식 미분양 중 85㎡ 초과 해운대 <strong>55.3%</strong>, 수영 <strong>66.1%</strong>(최고가 총액 중앙값 18.63억 / 34.71억). 공개 표본 내 잔여율은 소형(16.02%) &gt; 대형(0.42%)</td>
+          <td><strong>미분양의 대형 편중 지지</strong>, 낮은 공개율(7.6~10.5%)로 공급 대비 잔여율 일반화는 유보</td>
+        </tr>
+        <tr>
+          <td><strong>사상구 등 역 접근성</strong></td>
+          <td>사상구 공고 최근접역 거리 중앙값 <strong>319m</strong>(부산 전체 463m). 잔여 보유 공고(324.5m, 1km 거래 410건) vs 0호 확인 공고(505.4m, 거래 810건)</td>
+          <td><strong>단순 역 거리 열위 가설 반박</strong> (기축 거래 유동성·단지 규모·주거환경 영향)</td>
+        </tr>
+        <tr>
+          <td><strong>급감월 감사 (22건)</strong></td>
+          <td>25.11 부산진구(-650, 공개 -2), 26.09 부산진구(-529, 공개 0), 26.08 사하구(-313, 공개 -253). LH 매입 심의 1,079호 중 실제 계약 <strong>36호</strong>(26.6월)</td>
+          <td>비공개 급감 물량을 일반 소매 판매나 공공 매입으로 단정 금지(사유 미확인 분리)</td>
+        </tr>
+      </tbody>
+    </table>
+
+    <h2 data-ke-size="size26">자동화 데이터 계약(Data Contract) 검증</h2>
+<pre><code class="language-text">$ pytest -v
+collected 25 items
+tests/test_phase1.py (15 passed)
+tests/test_phase2.py::test_phase2_tables_and_reports_exist PASSED
+tests/test_phase2.py::test_initial_supply_excludes_unranked_and_after_conversion PASSED
+tests/test_phase2.py::test_cancelled_and_provisional_trades_handling PASSED
+tests/test_phase2.py::test_unlisted_notices_never_imputed_as_zero_unsold PASSED
+tests/test_phase2.py::test_special_vs_general_and_shortfall_vs_unsold_separation PASSED
+tests/test_phase2.py::test_comparator_fallback_tiers_and_premium_formula PASSED
+tests/test_phase2.py::test_db_price_comparisons_invariants PASSED
+tests/test_phase2.py::test_area_classification_and_product_denominator PASSED
+tests/test_phase2.py::test_dong_cases_no_district_allocation_and_sudden_drop_caution PASSED
+tests/test_phase2.py::test_phase2_store_idempotency PASSED
+============================= 25 passed in 20.95s =============================</code></pre>
+
+    <h2 data-ke-size="size26">마무리 및 다음 단계 (Phase 3 예고)</h2>
+    <p>이번 2편에서는 부산시 미분양 패널 데이터에 청약홈 최초 분양공고, 국토부 실거래가 18.3만 건, 국토부 GIS 4,229단지 마커 및 OSM 공간 데이터를 결합하여 표본 선택 편향과 시공간 누수를 통제한 가설 검정 파이프라인을 구축했습니다. 다음 3편(Phase 3)에서는 미분양 급증 충격 이후 3·6·12개월의 후속 신규 분양 경쟁률·분양가와 주변 기축 아파트 반복거래 가격지수 변화를 비교군 및 이원 고정효과 모형으로 점검해 보겠습니다.</p>
+
+    <div class="tt-tags">태그: 데이터분석, 파이썬데이터분석, DuckDB, 공간데이터분석, 청약홈, 실거래가분석, 개체해결, 부산미분양, 데이터엔지니어링, pytest</div>
+  </article>
+</body>
+</html>

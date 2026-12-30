@@ -1,0 +1,22 @@
+# 환경변수 및 인증키 보호
+.env
+.env.*
+!.env.example
+
+# 대용량 원천 수집 캐시 및 DuckDB 바이너리 (파이프라인 재실행으로 재현 가능)
+data/raw/
+data/manual/
+data/processed/*.duckdb
+data/processed/*.duckdb.wal
+data/processed/*.duckdb.tmp
+
+# Python 캐시 및 가상환경
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# OS·에디터 임시 파일
+.DS_Store
+Thumbs.db

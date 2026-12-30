@@ -1,0 +1,13 @@
+{
+  "status": "ok",
+  "status_label": "정상 갱신·검증 완료",
+  "last_success_at": "2026-12-27 16:59:51 +0900",
+  "last_attempt_at": "2026-12-27 16:59:51 +0900",
+  "last_good_latest_ym": "2026-10",
+  "last_failure_at": null,
+  "last_failure_step": null,
+  "last_failure_reason": null,
+  "changed_months_last_run": [],
+  "recomputed_from_ym": null,
+  "pytest_passed": true
+}

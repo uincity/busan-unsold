@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>[부산 미분양과 아파트 가격 분석 3편] Point-in-Time 시점 정렬·반복관측 셀 고정효과 지수·사건연구 및 이원 고정효과(Two-Way FE)를 통한 미분양 파급 분석 (Feat. Python, DuckDB, R-ONE, WLS, pytest) — 열심남의 데이터분석과 가치투자</title>
+  <script>
+    window.MathJax = {
+      tex: { inlineMath: [['$', '$'], ['\\(', '\\)']], displayMath: [['$$', '$$'], ['\\[', '\\]']] }
+    };
+  </script>
+  <script defer src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-mml-chtml.js"></script>
+  <style>
+    body {
+      margin: 0;
+      padding: 36px 16px;
+      background: #f4f6f8;
+      font-family: "Pretendard", "Malgun Gothic", -apple-system, sans-serif;
+      color: #1f2937;
+      line-height: 1.8;
+    }
+    .tt-container {
+      max-width: 880px;
+      margin: 0 auto;
+      background: #ffffff;
+      padding: 48px 56px;
+      border: 1px solid #e5e7eb;
+      border-radius: 4px;
+    }
+    .tt-cate {
+      font-size: 13px;
+      font-weight: 700;
+      color: #2563eb;
+      margin-bottom: 8px;
+    }
+    h1.tt-title {
+      font-size: 26px;
+      line-height: 1.42;
+      margin: 0 0 14px 0;
+      color: #111827;
+    }
+    .tt-meta {
+      font-size: 13px;
+      color: #6b7280;
+      padding-bottom: 22px;
+      border-bottom: 1px solid #e5e7eb;
+      margin-bottom: 34px;
+    }
+    h2[data-ke-size="size26"] {
+      font-size: 21px;
+      color: #111827;
+      margin: 44px 0 16px 0;
+      padding-left: 12px;
+      border-left: 4px solid #1e3a5f;
+    }
+    h3[data-ke-size="size23"] {
+      font-size: 18px;
+      color: #1e293b;
+      margin: 30px 0 12px 0;
+    }
+    h4[data-ke-size="size20"] {
+      font-size: 16px;
+      color: #334155;
+      margin: 22px 0 8px 0;
+    }
+    p {
+      font-size: 15.5px;
+      margin: 0 0 16px 0;
+      word-break: keep-all;
+    }
+    ul, ol {
+      margin: 0 0 18px 0;
+      padding-left: 22px;
+      font-size: 15px;
+    }
+    li { margin-bottom: 8px; }
+    pre {
+      background: #0f172a;
+      color: #e2e8f0;
+      padding: 18px 20px;
+      border-radius: 6px;
+      overflow-x: auto;
+      font-family: "Consolas", "D2Coding", monospace;
+      font-size: 13.2px;
+      line-height: 1.6;
+      margin: 18px 0 24px 0;
+    }
+    code {
+      font-family: "Consolas", "D2Coding", monospace;
+      background: #f1f5f9;
+      padding: 2px 5px;
+      border-radius: 4px;
+      font-size: 0.92em;
+    }
+    pre code {
+      background: transparent;
+      padding: 0;
+      color: inherit;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      margin: 18px 0 26px 0;
+      font-size: 14px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 9px 11px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #f8fafc;
+      font-weight: 700;
+      color: #0f172a;
+    }
+    figure {
+      margin: 26px 0;
+      text-align: center;
+    }
+    figure img {
+      max-width: 100%;
+      height: auto;
+      border: 1px solid #e2e8f0;
+      border-radius: 4px;
+    }
+    figcaption {
+      font-size: 13px;
+      color: #64748b;
+      margin-top: 8px;
+    }
+    .formula-box {
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 14px 18px;
+      border-radius: 6px;
+      margin: 16px 0 22px 0;
+      overflow-x: auto;
+    }
+    .tt-tags {
+      margin-top: 36px;
+      padding-top: 18px;
+      border-top: 1px solid #e5e7eb;
+      font-size: 13.5px;
+      color: #2563eb;
+    }
+  </style>
+</head>
+<body>
+  <article class="tt-container">
+    <div class="tt-cate">데이터분석</div>
+    <h1 class="tt-title">[부산 미분양과 아파트 가격 분석 3편] Point-in-Time 시점 정렬·반복관측 셀 고정효과 지수·사건연구 및 이원 고정효과(Two-Way FE)를 통한 미분양 파급 분석 (Feat. Python, DuckDB, R-ONE, WLS, pytest)</h1>
+    <div class="tt-meta">열심남 · Python 3.13 · DuckDB · Repeat-Cell WLS &amp; Two-Way FE · 기준월 2026-10</div>
+    <h2 data-ke-size="size26">들어가며</h2>
+    <h4 data-ke-size="size20">왜 &#x27;미분양 급증 $\rightarrow$ 주변 아파트 가격 하락&#x27;을 단순 상관이나 거래 평균으로 검정하면 틀릴까?</h4>
+    <p>지난 1편(비정형 행정 엑셀 60개월 정규화 및 3중 대사)과 2편(청약홈·실거래 18.3만 건·국토부 GIS 4,229단지 마커 공간 결합을 통한 공급·가격·입지 가설 검정)에 이어, 이번 3편(Phase 3)에서는 연구의 핵심 동태 질문인 <strong>&quot;미분양이 크게 늘어난 이후 다음 신규 분양과 주변 기존 아파트 거래·가격은 어떻게 달라졌는가?&quot;</strong>를 계량적으로 검증합니다.</p>
+    <p>시계열 부동산 패널에서 이 질문을 다룰 때 흔히 범하는 방법론적 오류는 네 가지입니다.</p>
+    <ol><li><strong>선행참조 편향(Look-Ahead Bias)</strong>: $t$월 말 기준 지자체 미분양 통계는 실제로는 $t+1$월 하순에 공표됩니다. 모집공고일($D$)과 단순히 기준월(<code>ym</code>)만 조인하면 공고 시점에 시장 참여자가 아직 알 수 없었던 미래 공표 수치를 설명변수로 쓰는 시간 누수가 발생합니다.</li><li><strong>미래 미도래 구간의 영(0) 대체 오류(Right-Censoring Zero-Imputation)</strong>: 관측 기준일(<code>2026-10-31</code>) 직전에 발생한 공고나 급증 사건의 <code>+6개월</code>·<code>+12개월</code> 후속 공급을 일괄 <code>0호</code>로 집계하면 최근 구간의 공급 위축이 인위적으로 과장됩니다. 또한 관측이 완료된 구간에서도 <strong>신규 공급이 실제로 <code>0호</code>였던 사건</strong>과 <strong>모집단이 없어 청약 경쟁률이 정의되지 않는 결측(<code>NULL</code>)</strong>은 엄격히 분리해야 합니다.</li><li><strong>단순 실거래 평균의 구성 왜곡(Composition Bias)과 R-ONE 해상도 한계</strong>: 한국부동산원 R-ONE의 공식 원표를 실증 대조한 결과, 표본조사 기반 <code>월간 아파트 매매가격지수</code>는 부산 16개 구·군 전수를 제공하지만 실거래 기반 <code>공동주택 실거래 가격지수</code>는 부산에서 시·도 단일 행(<code>부산/부산</code>)만 공표하고 <strong>16개 구·군은 미제공</strong>합니다. 그렇다고 구·군별 월간 실거래 단가의 단순 평균·중앙값을 그대로 쓰면 특정 달 신축 대단지 입주나 초고가 대형 거래 비중 변화에 지수가 크게 왜곡됩니다.</li><li><strong>역인과(Reverse Causality)와 공통 거시 충격 혼동</strong>: 금리 인상이나 지역 경기 둔화로 기존 아파트 가격이 <strong>먼저 하락</strong>하기 시작하면, 분양가 매력이 급감해 청약 미달과 미분양이 뒤따라 급증합니다. 사전 추세(Pre-trend)가 유사한 비교군(Control Group) 대조와 선행 가격 변화율 통제 없이 사후 가격 하락만 보고 인과적 표현을 붙이면 역인과를 미분양의 파급효과로 오인하게 됩니다.</li></ol>
+    <figure><img src="images/tistory_01_pipeline_schema.png" alt="Phase 3 동태적 파급 분석 파이프라인 아키텍처" /><figcaption>Phase 3 동태적 파급 분석 파이프라인 아키텍처</figcaption></figure>
+    <h2 data-ke-size="size26">추가 원천 데이터 수집 및 DuckDB 3단계 패널 스키마 설계</h2>
+    <h3 data-ke-size="size23">1. 한국부동산원 R-ONE 제공 범위 실증 검토 및 KOSIS 인구 순이동 결합</h3>
+    <p>Phase 1·2 DuckDB(<code>19개</code> 테이블)를 읽기 전용으로 유지한 상태에서, 한국부동산원 R-ONE 통계자료실(<code>STATDATA</code>) 공식 통계표 ZIP 2종과 통계청 KOSIS 국내인구이동통계(<code>DT_1B26001_A01</code>)를 수집·검증(<code>src/phase3_collector.py</code>)하여 <code>2021-01</code>~<code>2026-10</code>(<code>70개월</code>) 패널을 확장했습니다.</p>
+    <table><thead><tr><th>검토 통계표 / 원천</th><th>지역 해상도 (부산 실증 확인)</th><th>구·군 제공</th><th>적용 범위 및 단위</th><th>Phase 3 파이프라인 역할</th></tr></thead><tbody><tr><td><strong>R-ONE 전국주택가격동향조사 월간 매매·전세가격지수</strong></td><td>부산 전체 + 3개 권역 + <strong>16개 구·군 전수</strong></td><td><code>True</code></td><td><code>2021-01</code>~<code>2026-10</code> (<code>70개월</code>), 지수(<code>2025.03=100</code>)</td><td>구·군별 사건연구 주 가격지수 및 Two-Way FE 종속변수</td></tr><tr><td><strong>R-ONE 전국주택가격동향조사 중위단위매매가격</strong></td><td>부산 전체 + 3개 권역 + <strong>16개 구·군 전수</strong></td><td><code>True</code></td><td><code>2021-01</code>~<code>2026-10</code>, <code>천원/㎡</code></td><td>급증 사건 시점($t_0$) 가격 수준(Price Tier) 유사 비교군 거리 매칭</td></tr><tr><td><strong>R-ONE 공동주택 실거래 가격지수 (아파트 월간)</strong></td><td><strong>시·도 단위만 수록(<code>부산/부산</code>)</strong>, 16개 구·군 미제공</td><td><code>False</code></td><td><code>2021-01</code>~<code>2026-10</code>, 지수(원자료)</td><td>부산 전체 벤치마크 교차 검증용, 구·군 단위는 자체 반복관측 셀 FE 지수로 보완</td></tr><tr><td><strong>KOSIS 시군구별 이동자수 (<code>DT_1B26001_A01</code>)</strong></td><td>부산 소계 + <strong>16개 구·군 전수</strong> (<code>T25</code> 순이동)</td><td><code>True</code></td><td><code>2021-01</code>~<code>2026-10</code> (<code>1,190행</code>), <code>명</code></td><td>24개월 청크 명시 조회로 누락 방지, 재고 1천 호당 6개월 누적 순이동 통제변수</td></tr><tr><td><strong>국토부 아파트 실거래 정제본 (<code>rt_apt_trades</code>)</strong></td><td>법정동·지번·단지·층 단위 (<code>179,847행</code>)</td><td><code>True</code></td><td>취소 <code>11,130건</code>·완전중복 <code>1,018건</code> 제거 $\rightarrow$ <strong>유효 <code>167,699건</code></strong></td><td>월별 유효 계약 거래량(전년 동기간 비교) 및 반복관측 셀 고정효과 지수 산출</td></tr></tbody></table>
+    <p>특히 KOSIS <code>html.do</code> 엔드포인트에서 <code>M,202101,202610,@</code> 포맷은 기간 범위가 아닌 개별 시점 2개 선택으로 동작하는 특성이 있어, <code>_iter_yms(&quot;2021-01&quot;, &quot;2026-10&quot;)</code>로 생성한 70개 연월 코드를 24개월 단위 청크로 명시 요청하고 캐시 적중 시에도 전체 월 포함 여부를 검증하도록 방어 로직을 구현했습니다.</p>
+    <h3 data-ke-size="size23">2. DuckDB 3단계 파생 테이블 명세 (총 10개 테이블 추가 $\rightarrow$ 누적 29개)</h3>
+    <p><code>src/phase3_database.py</code>에서는 화이트리스트(<code>PHASE3_TABLES</code>) 검증 후 단일 트랜잭션 <code>CREATE OR REPLACE TABLE</code>로 10개 분석 결과 테이블을 원자적으로 적재합니다.</p>
+    <table><thead><tr><th>테이블명</th><th>레코드 수</th><th>기본 키 / 행 단위</th><th>주요 수록 내용</th></tr></thead><tbody><tr><td><code>rone_coverage_review</code></td><td><code>4</code></td><td><code>series_name</code></td><td>R-ONE 통계표별 구·군 해상도 제공 여부·단위·인증키 폴백 명세</td></tr><tr><td><code>phase3_district_monthly_panel</code></td><td><code>1,190</code></td><td><code>(sgg, ym)</code> (<code>17×70</code>)</td><td>R-ONE 지수·단위가격, 반복관측 셀 지수, 단순 평균·중앙값, 유효 거래량, 미분양, 신규 분양, 순이동</td></tr><tr><td><code>phase3_next_supply_notices</code></td><td><code>119</code></td><td><code>pblanc_no</code></td><td>공고별 직전 실제 게시 미분양(천 호당) 및 후속 3·6·12개월 공급·프리미엄·가중경쟁률·미도래 상태</td></tr><tr><td><code>phase3_next_supply_regimes</code></td><td><code>15</code></td><td><code>(grouping_type, regime, horizon_months)</code></td><td>전체·준공후 미분양 수준 구간별 향후 3·6·12개월 무공급 비율 및 후속 청약 성과 요약</td></tr><tr><td><code>phase3_postponement_audit</code></td><td><code>4</code></td><td><code>(audit_category, pblanc_no)</code></td><td>공고 135건 원문 공식 연기 전수 스캔(<code>0건</code>) 및 조합원 취소·자격상실 후속 재공고(<code>3건</code>) 분리 기록</td></tr><tr><td><code>phase3_surge_events</code></td><td><code>20</code></td><td><code>(sgg, event_ym)</code></td><td>36개월 미분양 3개월 급증 사건(인접 병합), 매칭 비교군, 사후 3·6·12개월 가격·거래량 격차(<code>%p</code>)</td></tr><tr><td><code>phase3_event_sensitivity</code></td><td><code>4</code></td><td><code>spec_label</code></td><td>구·군 상위 10%·20% 및 부산 풀링 상위 10%·20% 임계값 변경 민감도 요약</td></tr><tr><td><code>phase3_fe_models</code></td><td><code>30</code></td><td><code>(model_id, regressor)</code></td><td>구·군 FE + 월 FE + 구·군 군집 강건 표준오차(CR1) 모형 6종 추정 계수</td></tr><tr><td><code>phase3_counterexamples</code></td><td><code>12</code></td><td><code>(sgg, event_ym)</code></td><td>가격 하락 선행(<code>반례유형A</code>) 및 급증 후 기축 반등(<code>반례유형B</code>) 사례 명세</td></tr><tr><td><code>phase3_dong_trajectories</code></td><td><code>30</code></td><td><code>(case, complex_role, complex_name)</code></td><td>남구 대연동·해운대구 우동 단지별 유효 거래 수·공개 미분양 매칭 상태 우선 제시 및 반기별 단가 궤적</td></tr></tbody></table>
+    <h2 data-ke-size="size26">핵심 계량·알고리즘 구현</h2>
+    <h3 data-ke-size="size23">1. Point-in-Time 직전 공개 미분양 매칭과 공급가중 청약경쟁률</h3>
+    <p>청약홈 모집공고 $i$(공고일 $D_i$, 구·군 $g_i$)에 노출된 사전 미분양 정보 집합은 Phase 1 <code>raw_files</code>에 보존된 부산시 게시판 <strong>최초 게시일($P_m = \min \text{post\_date}_m$)</strong>이 $D_i$보다 엄격히 앞서는 최신 기준월 $m^*(i) = \max \{ m : P_m &lt; D_i \}$로 정의합니다.</p>
+    <p>또한 기준 시점 이후 $h \in \{3, 6, 12\}$개월 추적 구간 $(D_i, D_i + h\text{개월}]$에서 소규모 고경쟁 주택형이 평균을 왜곡하지 않도록, 구간 내 최초 분양 주택형 집합 $\mathcal{U}_{i,h}$에 대해 <strong>공급가중 1순위 경쟁률</strong>을 산출하고 관측 종료일(<code>2026-10-31</code>) 초과 여부에 따라 세 가지 상태를 엄격히 분리했습니다.</p>
+    <div class="formula-box">$$\text{CompRate}_{i,h}^{\text{weighted}} = \begin{cases} \text{NULL (미도래 비움)}, &amp; \text{if } D_i + h\text{개월} &gt; \text{2026-10-31} \\ \text{NULL (무공급·경쟁률 미관측)}, &amp; \text{if } D_i + h\text{개월} \le \text{2026-10-31 and } \sum_{u \in \mathcal{U}_{i,h}} S_u^{\text{gen}} = 0 \\ \dfrac{\sum_{u \in \mathcal{U}_{i,h}} A_u^{\text{rank1}}}{\sum_{u \in \mathcal{U}_{i,h}} S_u^{\text{gen}}}, &amp; \text{otherwise} \end{cases}$$</div>
+    <p>여기서 $A_u^{\text{rank1}}$은 주택형 $u$의 1순위 신청 건수, $S_u^{\text{gen}}$은 최종 일반공급 세대수입니다. 아울러 <code>더샵 금정위버시티(조합원 취소분, 30호)</code>, <code>광안센텀 비스타동원(조합원 취소분, 39호)</code>, <code>더샵 트리센트(조합원 자격상실 세대분, 103호)</code> 3건은 20세대 이상이더라도 본분양 이후 나온 후속 재공급이므로 정규표현식 필터(<code>FOLLOW_ON_FORFEITURE_RE</code>)로 최초 분양 모집단(<code>119건</code>)에서 분리해 후속 공급 부풀림을 막았습니다.</p>
+    <h3 data-ke-size="size23">2. 반복관측 셀 고정효과(Repeat-Cell WLS Fixed-Effects) 실거래 보조지수</h3>
+    <p>단순 거래 평균의 구성 왜곡을 제거하기 위해, 취소(<code>11,130건</code>) 및 동일 계약 완전중복(<code>1,018건</code>: 동일 시군구·법정동·본번·부번·단지명·전용면적·계약일·층·거래금액·동)을 제거한 <code>167,699건</code>에서 반복관측 셀 $c$를 다음과 같이 정의합니다.</p>
+    <div class="formula-box">$$c = \left( \text{complex\_key},\; 2 \cdot \operatorname{round}\!\left(\frac{A_{\text{excl}}}{2}\right),\; \text{FloorTier}(f) \right), \quad \text{FloorTier}(f) \in \{\text{1\textasciitilde 5층},\; \text{6\textasciitilde 15층},\; \text{16층+}\}$$</div>
+    <p>전체 기간 중 <strong>서로 다른 2개 이상의 계약년월</strong>에 관측된 반복 셀만 남긴 뒤, 각 구·군 $g$ 내부에서 셀-월 평균 로그 단가 $\bar{y}_{c,t} = \overline{\ln(P/A)}_{c,t}$와 셀-월 거래 건수 가중치 $w_{c,t}$에 대해 아래 가중 최소제곱(WLS) 고정효과 모형을 적합합니다.</p>
+    <div class="formula-box">$$\bar{y}_{c,t} = \alpha_c + \delta_{g,t} + \varepsilon_{c,t}, \qquad \min_{\alpha, \delta} \sum_{(c,t)} w_{c,t} \left( \bar{y}_{c,t} - \alpha_c - \delta_{g,t} \right)^2$$</div>
+    <p>수천 개 셀 더미 행렬을 직접 역행렬 연산하지 않고 <strong>가중 교대투영(Weighted Alternating Projections / Gauss-Seidel Demeaning)</strong>으로 $O(N)$ 만에 수렴 오차 $10^{-10}$ 미만 해를 구한 뒤 기준월(<code>2023-11 = 100</code>)로 지수화하고, 월 반복거래가 <code>5건</code> 미만인 희박월(<code>중구</code> 일부 월 등)은 노이즈 증폭을 막기 위해 <code>NULL</code>(<code>is_thin_repeat_sample=True</code>)로 유보했습니다.</p>
+    <pre><code># 희소 더미 행렬 없이 WLS 셀 고정효과 해에 정확히 수렴하는 가중 교대투영 (src/phase3_existing_market.py)
+alpha = np.zeros(n_cells, dtype=float)
+delta = np.zeros(n_yms, dtype=float)
+cell_w_sum = np.bincount(cell_codes, weights=w, minlength=n_cells)
+ym_w_sum = np.bincount(ym_codes, weights=w, minlength=n_yms)
+
+for _ in range(100):
+    prev_delta = delta.copy()
+    alpha = np.bincount(cell_codes, weights=w * (y - delta[ym_codes]), minlength=n_cells) / np.maximum(cell_w_sum, 1e-12)
+    delta = np.bincount(ym_codes, weights=w * (y - alpha[cell_codes]), minlength=n_yms) / np.maximum(ym_w_sum, 1e-12)
+    delta -= delta[0]
+    if np.max(np.abs(delta - prev_delta)) &lt; 1e-10:
+        break</code></pre>
+    <p>아래 왼쪽 진단 차트를 보면, 단순 거래 평균단가(회색 점선)가 신축 입주·평형 쏠림에 따라 급등락하는 것과 달리 자체 산출한 <strong>반복관측 셀 FE 지수(붉은 실선)</strong>는 한국부동산원이 비공개 마이크로데이터로 산출한 <strong>부산 전체 공동주택 실거래지수(파란 파선)</strong>와 전환점 및 진폭이 거의 일치함을 확인할 수 있습니다.</p>
+    <figure><img src="images/tistory_02_fe_and_repeat_diagnostics.png" alt="부산 전체 가격지수 4종 교차 비교 및 민감도 4종 안정성 진단" /><figcaption>부산 전체 가격지수 4종 교차 비교 및 민감도 4종 안정성 진단</figcaption></figure>
+    <h3 data-ke-size="size23">3. 미분양 급증 사건 클러스터링, 5차원 비교군 매칭 및 이원 고정효과(Two-Way FE)</h3>
+    <ol><li><strong>급증 사건 정의와 인접 병합</strong>: <code>2023-11</code>~<code>2026-10</code>(<code>36개월</code>, 16개 구·군 모두 <code>60개월</code> 이력 완비)에서 주택 재고 1천 호당 미분양 3개월 증가폭 $\Delta_3 U_{g,t} = U_{g,t} - U_{g,t-3}$이 해당 구·군 36개월 분포의 <strong>상위 10%($q_{0.90,g}$)</strong> 이상이면서 실질 증가 하한($+2.0\text{호/천호}$)을 넘는 달을 트리거로 식별하고, 3개월 이내 연속·재점화 트리거는 <strong>최초 발생월($t_0$)</strong> 하나로 묶어 총 <strong><code>20건</code></strong>의 독립 사건을 추출했습니다.</li><li><strong>사전 공변량 기반 비교군(Comparator) 매칭</strong>: 사건 $(g, t_0)$마다 <strong>(i)</strong> $[t_0-6, t_0+6]$ 구간 내 급증이 없었고, <strong>(ii)</strong> 직전 6개월 유효 거래가 90건(월평균 15건) 이상이며, <strong>(iii)</strong> 사전 6개월 R-ONE 지수 변화율 격차가 $\pm 2.0\%\text{p}$ 이내인 후보 구·군 $j \neq g$ 중 아래 5차원 가중 표준화 유클리드 거리가 가장 작은 최대 2개 구·군을 매칭했습니다(적합 후보 부재 시 <code>비교군부적합_분석보류</code> 처리).</li></ol>
+    <div class="formula-box">$$D(g, j \mid t_0) = \sqrt{ 2.0 z_{\text{pre6}}^2 + 1.5 z_{\text{pre12}}^2 + 1.0 z_{\text{volYoY}}^2 + 1.5 z_{\ln P_{\text{med}}}^2 + 1.0 z_{\text{sup12}}^2 }$$</div>
+    <ol><li><strong>구·군/월 이원 고정효과 및 군집 강건 표준오차(CR1)</strong>: 패널 전체(<code>2022-02</code>~<code>2026-10</code>)에 대해 구·군 고정효과($\mu_g$)와 월 고정효과($\tau_t$)를 포함한 모형을 추정했습니다. 같은 달 전국 공통 기준금리·주담대 금리는 월 고정효과 $\tau_t$와 완전 선형 종속(공선)이므로 중복 투입하지 않고, 선행 6개월 가격 변화율·12개월 신규 분양·6개월 인구 순이동을 통제했으며, 구·군 내 시계열 자기상관을 보정하기 위해 Liang-Zeger 군집 강건 분산($\hat{V}_{\text{CR1}}$, 유한표본 보정 $\frac{G}{G-1}\frac{N-1}{N-K}$)을 직접 구현했습니다.</li></ol>
+    <div class="formula-box">$$\Delta_{+h} \ln I_{g,t} = \beta_1 \Delta_3 U_{g,t} + \beta_2 U_{g,t} + \gamma_1 \Delta_{-6} \ln I_{g,t} + \gamma_2 \text{Supply12}_{g,t} + \gamma_3 \text{NetMig6}_{g,t} + \mu_g + \tau_t + u_{g,t}$$</div>
+    <h2 data-ke-size="size26">실증 분석 결과 요약</h2>
+    <h3 data-ke-size="size23">1. 직전 공개 미분양 수준별 다음 신규 분양(Next Supply) 성과</h3>
+    <p>구·군×기준월 패널에서 미도래 미래 구간을 제외한 관측 완료 구간 기준 결과입니다. 고미분양(<code>≥10호/천호</code>) 노출 이후에는 6개월 무공급 비율이 <code>71.2%</code>로 상승하고, 후속 분양 강행 시 공급가중 1순위 경쟁률이 <code>1.06배</code>(12개월 <code>0.94배</code>), 1순위 미달 주택형 비율이 <code>69.2%</code>(<code>77.6%</code>)까지 급등합니다.</p>
+    <table><thead><tr><th>직전 공개 미분양 구간 (<code>post_date</code> 기준)</th><th>추적 기간</th><th>관측 구·군-월</th><th>무공급 비율(%)</th><th>평균 후속 공급(호)</th><th>분양가 프리미엄 중앙값(%)</th><th>공급가중 1순위 경쟁률(배)</th><th>1순위 미달 주택형 비율(%)</th></tr></thead><tbody><tr><td><strong>저미분양</strong> (<code>&lt; 2호/천호</code>)</td><td><code>6개월</code> / <code>12개월</code></td><td><code>438</code> / <code>409</code></td><td><code>59.6%</code> / <code>41.1%</code></td><td><code>339.8</code> / <code>754.4</code></td><td><code>+31.93%</code> / <code>+31.86%</code></td><td><strong><code>6.67배</code> / <code>6.37배</code></strong></td><td><code>44.5%</code> / <code>45.7%</code></td></tr><tr><td><strong>중간 미분양</strong> (<code>2~10호/천호</code>)</td><td><code>6개월</code> / <code>12개월</code></td><td><code>312</code> / <code>263</code></td><td><code>56.1%</code> / <code>29.7%</code></td><td><code>254.6</code> / <code>566.2</code></td><td><code>+35.70%</code> / <code>+34.92%</code></td><td><strong><code>2.10배</code> / <code>1.96배</code></strong></td><td><code>65.9%</code> / <code>67.5%</code></td></tr><tr><td><strong>고미분양</strong> (<code>≥ 10호/천호</code>)</td><td><code>6개월</code> / <code>12개월</code></td><td><code>66</code> / <code>48</code></td><td><strong><code>71.2%</code></strong> / <code>39.6%</code></td><td><code>249.7</code> / <code>553.6</code></td><td><code>+26.17%</code> / <code>+26.17%</code></td><td><strong><code>1.06배</code> / <code>0.94배</code></strong></td><td><strong><code>69.2%</code> / <code>77.6%</code></strong></td></tr></tbody></table>
+    <h3 data-ke-size="size23">2. 기존 아파트 급증 사건 비교군 대조·민감도 4종·이원 고정효과 추정치</h3>
+    <p>임계값을 상위 10%에서 상위 20% 및 부산 풀링 분포로 바꾸어도 6개월 거래량 전년동기비 변화율은 비교군 대비 <code>-4.0 ~ -8.8%p</code> 둔화되는 반면, 가격지수 비교군 대비 격차 중앙값은 <code>-0.16 ~ +0.06%p</code>(반복관측 지수 <code>+0.23 ~ +0.58%p</code>)로 0 근방에서 일관되게 안정적이었습니다.</p>
+    <table><thead><tr><th>민감도 명세</th><th>사건 수 (매칭/보류)</th><th>3개월 R-ONE차 중앙값</th><th>6개월 R-ONE차 중앙값</th><th>12개월 R-ONE차 중앙값</th><th>6개월 반복거래지수차 중앙값</th><th>6개월 유효거래량 YoY차 중앙값</th></tr></thead><tbody><tr><td><strong>1. 주기준: 구·군 36개월 상위 10% (<code>≥+2/천호</code>)</strong></td><td><code>20</code> (<code>20</code> / <code>0</code>)</td><td><code>-0.07%p</code></td><td><strong><code>-0.01%p</code></strong> (<code>N=19</code>)</td><td><code>-0.14%p</code> (<code>N=15</code>)</td><td><strong><code>+0.23%p</code></strong></td><td><strong><code>-8.77%p</code></strong></td></tr><tr><td><strong>2. 민감도 1: 구·군 36개월 상위 20% (<code>≥+2/천호</code>)</strong></td><td><code>23</code> (<code>23</code> / <code>0</code>)</td><td><code>-0.11%p</code></td><td><strong><code>+0.03%p</code></strong> (<code>N=22</code>)</td><td><code>-0.16%p</code> (<code>N=18</code>)</td><td><code>+0.43%p</code></td><td><code>-5.71%p</code></td></tr><tr><td><strong>3. 민감도 2: 부산 풀링 상위 10% (<code>≥+3.49/천호</code>)</strong></td><td><code>20</code> (<code>20</code> / <code>0</code>)</td><td><code>+0.03%p</code></td><td><strong><code>+0.06%p</code></strong> (<code>N=19</code>)</td><td><code>-0.16%p</code> (<code>N=14</code>)</td><td><code>+0.58%p</code></td><td><code>-7.46%p</code></td></tr><tr><td><strong>4. 민감도 3: 부산 풀링 상위 20% (<code>≥+0.85/천호</code>)</strong></td><td><code>32</code> (<code>31</code> / <code>1</code>)</td><td><code>-0.07%p</code></td><td><strong><code>0.00%p</code></strong> (<code>N=27</code>)</td><td><code>-0.16%p</code> (<code>N=22</code>)</td><td><code>+0.29%p</code></td><td><code>-3.95%p</code></td></tr></tbody></table>
+    <p>이원 고정효과(Two-Way FE) 추정 결과에서도 동일한 구조가 확인됩니다. 구·군 고유 특성과 부산 공통 거시 시황(월 FE)을 제거하면 미분양 잔량(<code>unsold_per_1k</code>)이나 3개월 증감(<code>d3_unsold_per_1k</code>), 준공 후 미분양(<code>after_unsold_per_1k</code>) 계수는 모두 통계적으로 유의하지 않았고($|t| &lt; 0.9$), <strong>선행 6개월 가격 변화율(<code>pre6_rone_chg_pct</code>)의 관성 계수만 강한 양(+)의 유의성($\hat{\gamma}_1 = 0.215$, $t = 4.23$)</strong>을 보였습니다.</p>
+    <table><thead><tr><th>모형 종속변수 (구·군 FE + 월 FE + 공급·순이동 통제)</th><th><code>d3_unsold_per_1k</code> 계수 ($t$)</th><th><code>unsold_per_1k</code> (또는 준공후) 계수 ($t$)</th><th><code>pre6_rone_chg_pct</code> 계수 ($t$)</th><th>관측치 $N$ / Within $R^2$</th></tr></thead><tbody><tr><td><strong>M1. R-ONE 매매지수 향후 3개월 변화율(%)</strong></td><td><code>+0.0099</code> (<code>0.60</code>)</td><td><code>-0.0079</code> (<code>-0.32</code>)</td><td><strong><code>+0.2111</code> (<code>8.38</code>)</strong></td><td><code>864</code> / <code>0.151</code></td></tr><tr><td><strong>M2. R-ONE 매매지수 향후 6개월 변화율(%)</strong></td><td><code>+0.0176</code> (<code>0.45</code>)</td><td><code>-0.0011</code> (<code>-0.02</code>)</td><td><strong><code>+0.2153</code> (<code>4.23</code>)</strong></td><td><code>816</code> / <code>0.068</code></td></tr><tr><td><strong>M3. R-ONE 매매지수 향후 12개월 변화율(%)</strong></td><td><code>+0.0728</code> (<code>0.90</code>)</td><td><code>-0.0472</code> (<code>-0.34</code>)</td><td><code>-0.0029</code> (<code>-0.02</code>)</td><td><code>720</code> / <code>0.018</code></td></tr><tr><td><strong>M4. R-ONE 향후 6개월 (준공 전 / 준공 후 분리)</strong></td><td>준공전 <code>+0.0148</code> (<code>0.34</code>)</td><td>준공후 <code>-0.0342</code> (<code>-0.25</code>)</td><td><strong><code>+0.2133</code> (<code>4.28</code>)</strong></td><td><code>816</code> / <code>0.067</code></td></tr><tr><td><strong>M5. 반복관측 실거래지수 향후 6개월 변화율(%)</strong></td><td><code>+0.0203</code> (<code>0.31</code>)</td><td><code>-0.0453</code> (<code>-0.36</code>)</td><td><code>-0.1072</code> (<code>-1.06</code>)</td><td><code>811</code> / <code>0.010</code></td></tr><tr><td><strong>M6. 유효 실거래량 향후 6개월 전년동기비(%)</strong></td><td><code>-0.1795</code> (<code>-0.46</code>)</td><td><code>+0.1360</code> (<code>0.21</code>)</td><td><strong><code>-10.064</code> (<code>-7.31</code>)</strong></td><td><code>816</code> / <code>0.360</code></td></tr></tbody></table>
+    <h3 data-ke-size="size23">3. 지역별 이질성과 반례(Counterexamples), 대연동·우동 단지별 궤적</h3>
+    <p>부산 전체 평균 계수가 0에 수렴한 이유는 충격의 성격에 따라 지역별 방향이 상쇄되었기 때문입니다.</p>
+    <ul><li><strong>공급 집중형 하방 압력 사례</strong>: <code>강서구 2023-12</code>(<code>+13.04/천호</code>, 사전 <code>+0.04%</code> $\rightarrow$ 사후 6개월 <code>-1.73%</code>, 비교군 대비 <strong><code>-0.73%p</code></strong>, 거래량 <strong><code>-45.68%p</code></strong>) 및 <code>강서구 2026-04</code>(<code>+11.49/천호</code>, 사후 6개월 <code>-2.11%</code>, 비교군 대비 <strong><code>-1.78%p</code></strong>, 반복거래 <strong><code>-2.57%p</code></strong>), <code>사하구 2024-10</code>(12개월 비교군차 <strong><code>-1.59%p</code></strong>, 반복거래 6개월 <strong><code>-4.69%p</code></strong>).</li><li><strong>반례 유형 A — 가격 하락 선행(역인과·공통 침체)</strong>: <code>동구 2024-07</code>(<code>+24.62/천호</code>, <strong>사건 전 6개월 이미 <code>-2.17%</code> 하락</strong>), <code>사상구 2025-11</code>(<code>+9.83/천호</code>, <strong>사전 6개월 <code>-1.53%</code></strong>), <code>금정구 2024-05</code>(<code>사전 -1.33%</code>).</li><li><strong>반례 유형 B — 고분양가 미분양 급증 후 기축 반등(대체 수요)</strong>: <code>해운대구 2025-08</code>(<code>+6.71/천호</code>, 사후 6개월 <strong><code>+3.46%</code></strong>·12개월 <strong><code>+5.10%</code></strong>, 비교군 대비 <strong><code>+2.75%p</code></strong>), <code>부산진구 2025-08</code>(<code>+6.84/천호</code>, 사전 <code>-1.50%</code> $\rightarrow$ 사후 6개월 <strong><code>+0.46%</code></strong>, 비교군차 <strong><code>+1.20%p</code></strong>), <code>수영구 2024-10</code>(12개월 <strong><code>+1.32%</code></strong>, 비교군차 <strong><code>+4.17%p</code></strong>).</li><li><strong>법정동 미시 검증 (<code>남구 대연동</code>·<code>해운대구 우동</code>)</strong>: 단지별 유효 거래 수와 공개 미분양 매칭 여부를 우선 고정한 뒤 대표 면적대(2㎡ 버킷) 단가를 추적한 결과, 장기 미분양 소규모·고가 단지(<code>대연동 정성재 아파트</code> 30건 <code>-23.47%</code>, <code>우동 해운대 경동 제이드</code> 41건 <code>-5.34%</code>)가 조정받는 동안 동일 동 내 주력 기축 대단지(<code>대연롯데캐슬레전드1</code> 1,026건 <code>+14.12%</code>, <code>대연힐스테이트푸르지오</code> 566건 <code>+17.80%</code>, <code>대연자이</code> 394건 <code>+17.80%</code>, <code>해운대자이1단지</code> 196건 <code>+20.48%</code>, <code>해운대자이2차1단지</code> 174건 <code>+18.94%</code>)는 강하게 상승하여 단지 경쟁력별 시장 분리가 실증되었습니다.</li></ul>
+    <h2 data-ke-size="size26">자동화 데이터 계약(Data Contract) 검증 및 재실행</h2>
+    <p>Phase 1(<code>15개</code>) + Phase 2(<code>10개</code>)에 더해, Phase 3의 선행참조 금지·미도래 미래 구간 <code>NULL</code> 강제·무공급과 경쟁률 미관측 분리·반복관측 셀 지수의 구성 왜곡 제거·비교군 사전 추세 허용오차·한영 브랜드 정규화 매칭을 검증하는 <strong>8개 테스트(<code>tests/test_phase3.py</code>)</strong>를 추가하여 <strong>총 33개 테스트 무경고 통과</strong>를 확인했습니다.</p>
+    <pre><code># 3단계 전체 파이프라인 실행 (R-ONE·KOSIS 캐시 검증 -&gt; 분석 -&gt; DuckDB 10개 테이블 적재 -&gt; reports/ 생성)
+python -m src.phase3_pipeline
+
+# Phase 1(15) + Phase 2(10) + Phase 3(8) = 33개 전체 데이터 계약 테스트 실행
+pytest -v</code></pre>
+    <pre><code>-- [검증 SQL 1] 공고일 이후에 게시된 미분양 원표가 선행 참조(Look-ahead)된 행 검사 (기댓값: 0)
+SELECT COUNT(*) AS lookahead_violation_cnt
+FROM phase3_next_supply_notices
+WHERE prior_disclosed_post_date &gt;= notice_date;
+
+-- [검증 SQL 2] 관측 종료일(2026-10-31)을 넘어가는 미도래 구간에 0 등 숫자가 잘못 채워진 행 검사 (기댓값: 0)
+SELECT COUNT(*) AS future_imputation_violation_cnt
+FROM phase3_next_supply_notices
+WHERE (next_12m_status = &#x27;관측기간미도래_비움&#x27; AND (next_12m_notice_cnt IS NOT NULL OR next_12m_supply_units IS NOT NULL))
+   OR (next_6m_status  = &#x27;관측기간미도래_비움&#x27; AND (next_6m_notice_cnt  IS NOT NULL OR next_6m_supply_units  IS NOT NULL))
+   OR (next_3m_status  = &#x27;관측기간미도래_비움&#x27; AND (next_3m_notice_cnt  IS NOT NULL OR next_3m_supply_units  IS NOT NULL));</code></pre>
+    <pre><code>$ pytest -v
+============================= test session starts =============================
+platform win32 -- Python 3.13.5, pytest-9.1.1
+collected 33 items
+
+tests/test_phase1.py::test_reference_snapshot_intact PASSED              [  3%]
+...
+tests/test_phase2.py::test_phase2_store_idempotency PASSED               [ 75%]
+tests/test_phase3.py::test_phase3_tables_and_reports_exist PASSED        [ 78%]
+tests/test_phase3.py::test_rone_granularity_and_manifest_safety PASSED   [ 81%]
+tests/test_phase3.py::test_next_supply_no_lookahead_and_future_blanking PASSED [ 84%]
+tests/test_phase3.py::test_supply_weighted_competition_rate_formula PASSED [ 87%]
+tests/test_phase3.py::test_trade_deduplication_and_repeat_cell_vs_simple_mean PASSED [ 90%]
+tests/test_phase3.py::test_surge_events_comparators_sensitivity_and_future_blanking PASSED [ 93%]
+tests/test_phase3.py::test_fe_models_counterexamples_and_dong_trajectories PASSED [ 96%]
+tests/test_phase3.py::test_phase3_store_idempotency PASSED               [100%]
+
+============================= 33 passed in 19.89s =============================</code></pre>
+    <h2 data-ke-size="size26">해석상 한계 및 다음 단계 (Phase 4 예고)</h2>
+    <p>본 3단계 분석은 기초지자체 군집 수가 <code>16개</code>로 제한적이고, 인접 생활권 간 대체 수요 파급(Spatial Spillover), 호황기에 분양이 집중되는 시점 선택 편향, 그리고 전체 미분양의 <code>79.9%</code>를 차지하는 비공개 사업장의 비공식 분양가 할인·임대 전환 조건을 관측할 수 없다는 구조적 한계를 지닙니다. 또한 <code>2025-11</code> 이후 발생한 최근 급증 사건의 <code>+12개월</code> 결과 등 미도래 미래 구간은 공란(<code>NULL</code>)으로 남겨 두었으며, 모든 수치는 관측된 조건부 비교 차이일 뿐 단방향 인과 효과로 해석해서는 안 됩니다.</p>
+    <p>다음 마지막 <strong>4편(Phase 4)</strong>에서는 지금까지 구축·검증한 DuckDB 29개 테이블과 파이프라인(<code>Phase 1~3</code>)을 통합하여, 매월 신규 공표 자료 확인부터 정정 감지·자동 테스트·대화형 시각화(부산 전체·구군·단지·가격 분석 탭 및 고해상도 PNG/CSV 내보내기)까지 한 명령으로 재실행되는 로컬 대시보드 및 리포트 자동화 시스템을 구현해 보겠습니다.</p>
+    <p>다음 포스팅도 기대해 주세요.</p>
+    <h2 data-ke-size="size26">함께 보면 좋을 글</h2>
+    <ul><li>[부산 미분양과 아파트 가격 분석 1편] 부산시 비정형 행정 엑셀 60개월 수집·정규화 파이프라인 구축과 데이터 정합성 검증<br /><a href="https://uincity.tistory.com">https://uincity.tistory.com</a></li><li>[부산 미분양과 아파트 가격 분석 2편] 청약홈·실거래가·GIS 공간 매칭을 통한 분양가 프리미엄 산출과 미분양 원인 가설 검정<br /><a href="https://uincity.tistory.com">https://uincity.tistory.com</a></li><li>[일반 독자용 요약 포스팅] 부산 아파트 미분양 현황 3차 분석 (열심남의 부산데이터분석 - 네이버 블로그)<br /><a href="https://blog.naver.com/uuincity">https://blog.naver.com/uuincity</a></li><li>[부산 아파트 가격 예측 1편] 2020-2024 부산 남구 실거래 데이터 분석 및 시각화<br /><a href="https://uincity.tistory.com/320">https://uincity.tistory.com/320</a></li><li>[부산 아파트 가격 예측 3편] 부산 남구 아파트 실거래가 예측: 머신러닝 모델 비교와 분석<br /><a href="https://uincity.tistory.com/322">https://uincity.tistory.com/322</a></li></ul>
+    <div class="tt-tags">태그: 데이터분석, 파이썬데이터분석, 계량경제학, 고정효과모형, 반복매매지수, 사건연구, DuckDB, 한국부동산원RONE, 부산미분양, pytest</div>
+  </article>
+</body>
+</html>

@@ -1,0 +1,36 @@
+<!doctype html><html lang="ko"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>부산 미분양 주택 | 2026년 10월</title>
+<style>
+*{box-sizing:border-box}body{background:#f4f6f5;color:#162d3b;font:16px/1.6 "Malgun Gothic",sans-serif;margin:0;word-break:keep-all;font-variant-numeric:tabular-nums}main{max-width:960px;margin:auto;padding:34px 20px 60px}h1,h2,p{margin:0 0 10px}h1{font-size:clamp(26px,4vw,38px);letter-spacing:-.05em}h2{font-size:20px}section{background:white;border:1px solid #dfe6e6;border-radius:14px;margin-top:18px;padding:22px}small,footer,.muted{color:#516475;font-size:14px}header{border-top:4px solid #006d66;padding-top:16px}b,a{color:#006963}.wrap{display:flex;gap:8px;flex-wrap:wrap;align-items:baseline;justify-content:space-between}select{font:inherit;font-size:14px;padding:6px;background:white;color:#162d3b;border:1px solid #b8c8cc;border-radius:6px}table{width:100%;border-collapse:collapse;font-size:15px}th,td{text-align:right;border-bottom:1px solid #e7eded;padding:7px 4px}th{font-size:13px;color:#516475}td:first-child,th:first-child,.ex td:nth-child(2),.ex th:nth-child(2){text-align:left}td:first-child{font-weight:bold}.bar{display:flex;height:12px;background:#eef2f3;border-radius:2px;overflow:hidden}.pre{background:#167d79}.post{background:#df8438}.barcol{width:32%}i{display:inline-block;width:11px;height:11px;margin:0 3px 0 8px}.pos{color:#b34a19}.neg{color:#145a94}tr:hover{background:#f4faf9}.plot{height:162px;display:flex;gap:4px;align-items:end;background:repeating-linear-gradient(to top,#dbe5e6 0 1px,transparent 1px 33.333%)}button{border:0;padding:0;background:transparent;height:100%;display:flex;flex:1;flex-direction:column;justify-content:end;cursor:pointer}button span{width:100%}button.sel{outline:2px solid #162d3b;outline-offset:1px;background:#e8efef}.axis{display:flex;flex-direction:column;justify-content:space-between;font-size:12px;color:#516475;text-align:right;margin:-9px 10px -9px 0}.plotbox{display:grid;grid-template-columns:auto 1fr;margin:20px 0 5px}.date{margin-left:45px;font-size:12px;color:#516475}#read{background:#edf6f4;padding:9px;text-align:center;margin-top:12px}footer{padding-top:18px}footer a{margin-right:10px}summary{font-weight:bold;cursor:pointer}details p{margin-top:8px}@media(max-width:620px){main{padding:18px 9px}section{padding:14px 9px}td,th{font-size:12px;padding:7px 2px}.barcol{display:none}body{font-size:14px}.plot{gap:2px}small,.muted,footer{font-size:12px}h2{font-size:17px}.ex td:first-child{min-width:56px}.legend{display:none}}
+</style>
+<main><header><b>부산광역시　/　2026. 10. 31. 기준</b><h1>미분양이 줄어든 곳은 어디일까?</h1>
+<p>부산의 미분양 주택은 1년 새 <b>1,415호 감소</b>했습니다. 부산진구 한 곳에서 2,011호가 줄었고, 나머지 15개 구·군을 합치면 <b>596호 증가</b>했습니다.</p>
+<small>2026년 12월 22일 정리 · 아파트 외 주택이 포함될 수 있습니다. 이 화면은 기준월이 고정된 참고자료입니다.</small></header>
+<section><div class="wrap"><h2>부산 전체 36개월 추이</h2><small><i class="pre"></i>준공 전 <i class="post"></i>준공 후　단위 호</small></div>
+<div class="plotbox"><div class="axis"><span>9,000</span><span>6,000</span><span>3,000</span><span>0</span></div><div id="plot" class="plot"></div></div><div class="wrap date"><span>2023.11</span><span>2024.11</span><span>2025.11</span><span>2026.10</span></div>
+<div id="read" aria-live="polite"></div><small>막대를 선택하면 해당 월의 수치를 볼 수 있습니다. 10월에는 전체가 전월보다 303호 줄었고 준공 후 물량은 97호 늘었습니다.</small></section>
+<section><div class="wrap"><h2>16개 구·군의 미분양 구성</h2><label>정렬 <select id="sort"><option value="1">전체 물량순</option><option value="2">준공 후 물량순</option><option value="4">전년 대비 증가순</option><option value="3">전월 대비 증가순</option></select></label></div>
+<p class="muted"><span class="legend"><i class="pre"></i>준공 전 <i class="post"></i>준공 후　</span>비중은 해당 구·군 미분양 중 준공 후 비율입니다. 증감은 전체 물량 기준입니다.</p>
+<table><thead><tr><th>구·군</th><th class="barcol">구성 (호)</th><th>전체</th><th>준공 후</th><th>비중</th><th>전월비</th><th>전년비</th></tr></thead><tbody id="district"></tbody></table></section>
+<section><details open><summary>공개 사업장 6곳 대조용 예시</summary><p class="muted">아파트케이의 공개현황에서 뽑은 일부 사례입니다. 부산시 원표와 주택 유형을 대조하기 전이며 순위나 전체 목록으로 해석할 수 없습니다.</p>
+<table class="ex"><thead><tr><th>구·군</th><th>사업장 표기명</th><th>미분양(호)</th></tr></thead><tbody>$tab</tbody></table></details></section>
+<footer>자료　<a href="https://www.busan.go.kr/depart/absalesinfo/1765340">부산시 공개 범위 안내</a><a href="https://bujaportal.com/apt/unsold/busan/">구·군 집계</a><a href="https://zip.statnorth.kr/unsold/부산">증감 대조</a><a href="https://land.wardenstone.com/분양/미분양/부산">36개월 집계</a><a href="https://aptk.co.kr/aptk-presale/board.php?region=부산">사업장 예시</a><br>국토부 통계를 재정리한 자료로 작성했습니다. 부산시는 일부 사업장 정보를 공개하지 않습니다. 미분양 감소분 전체를 계약 실적으로 볼 수 없습니다.</footer></main>
+<script>
+const areas=$areas,trend=$trend,el=id=>document.getElementById(id),fmt=n=>n.toLocaleString('ko-KR');
+function delta(n){return '<td class="'+(n>0?'pos':n<0?'neg':'')+'">'+(n>0?'+':'')+fmt(n)+'</td>'}
+function draw(){
+ const k=Number(el('sort').value),max=Math.max(...areas.map(r=>r[1]));
+ el('district').replaceChildren();
+ [...areas].sort((a,b)=>b[k]-a[k]).forEach(([name,n,p,m,y])=>{
+ const row=el('district').insertRow();row.insertCell().textContent=name;
+ row.insertAdjacentHTML('beforeend','<td class="barcol"><div class="bar"><span class="pre" style="width:'+100*(n-p)/max+'%"></span><span class="post" style="width:'+100*p/max+'%"></span></div></td><td>'+fmt(n)+'</td><td>'+fmt(p)+'</td><td>'+(n?(100*p/n).toFixed(1)+'%':'—')+'</td>'+delta(m)+delta(y))
+ })
+}
+el('sort').onchange=draw;draw();
+trend.forEach(([d,n,p],i)=>{
+ const b=document.createElement('button');b.innerHTML='<span class="pre" style="height:'+(n-p)/90+'%"></span><span class="post" style="height:'+p/90+'%"></span>';
+ b.title=d+'　전체 '+fmt(n)+'호　준공 전 '+fmt(n-p)+'호　준공 후 '+fmt(p)+'호';b.setAttribute('aria-label',b.title);
+ b.onclick=b.onfocus=()=>{document.querySelectorAll('.sel').forEach(e=>e.classList.remove('sel'));b.classList.add('sel');el('read').textContent=b.title};
+ el('plot').appendChild(b);if(i===trend.length-1)b.click()
+})
+</script></html>
