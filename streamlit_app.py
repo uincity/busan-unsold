@@ -144,7 +144,12 @@ view = st.segmented_control(
 # ---------------------------------------------------------------------------
 if view == "1. 부산 전체 추이·기여도":
     city_df = bundle["district_df"][bundle["district_df"]["is_city_total"]].sort_values("ym").reset_index(drop=True)
-    city_df["준공후비중(%)"] = (city_df["after_completion_unsold"] / city_df["total_unsold"].replace(0, pd.NA) * 100.0).round(1)
+    # pandas 3.x에서 pd.NA가 object 타입으로 승격되어 .round() 시 TypeError를 내는 현상을 방지하기 위해 float NaN 사용
+    city_df["준공후비중(%)"] = (
+        city_df["after_completion_unsold"].astype(float)
+        / city_df["total_unsold"].astype(float).replace(0.0, float("nan"))
+        * 100.0
+    ).round(1)
 
     with st.container(horizontal=True):
         st.metric(
@@ -220,7 +225,11 @@ elif view == "2. 16개 구·군 비교·공개범위":
     d_df = bundle["district_df"][~bundle["district_df"]["is_city_total"]].sort_values(["sgg", "ym"]).copy()
     d_df["mom_chg"] = d_df["total_unsold"] - d_df.groupby("sgg")["total_unsold"].shift(1)
     d_df["yoy_chg"] = d_df["total_unsold"] - d_df.groupby("sgg")["total_unsold"].shift(12)
-    d_df["after_share_pct"] = (d_df["after_completion_unsold"] / d_df["total_unsold"].replace(0, pd.NA) * 100.0).round(1)
+    d_df["after_share_pct"] = (
+        d_df["after_completion_unsold"].astype(float)
+        / d_df["total_unsold"].astype(float).replace(0.0, float("nan"))
+        * 100.0
+    ).round(1)
 
     all_yms_desc = sorted(d_df["ym"].unique().tolist(), reverse=True)
     fc1, fc2 = st.columns([1, 2])
