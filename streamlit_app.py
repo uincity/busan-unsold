@@ -22,7 +22,6 @@ import streamlit as st
 from src.config import DUCKDB_PATH
 from src.phase4_data import EXPORTS_DIR, assemble_dashboard_bundle, export_highres_pngs_and_csvs
 from src.phase4_map import build_folium_complex_map_html
-from src.phase4_pipeline import execute_refresh_pipeline
 
 st.set_page_config(
     page_title="부산 미분양과 아파트 가격 분석 대시보드",
@@ -56,12 +55,16 @@ with st.sidebar:
 
     if DUCKDB_PATH.exists():
         if st.button(":material/refresh: 최근 3개월·정정 재확인 및 갱신", type="primary"):
+            from src.phase4_pipeline import execute_refresh_pipeline
+
             with st.spinner("부산시 게시판 최근 3개월·정정 공지 확인 및 pytest 검증 중..."):
                 execute_refresh_pipeline(offline=False, force_recompute=False, run_tests=True)
                 st.cache_data.clear()
                 st.rerun()
 
         if st.button(":material/offline_pin: 오프라인 로컬 재검증"):
+            from src.phase4_pipeline import execute_refresh_pipeline
+
             with st.spinner("로컬 DuckDB 기준 보고서·내보내기 재생성 중..."):
                 execute_refresh_pipeline(offline=True, force_recompute=False, run_tests=False)
                 st.cache_data.clear()
